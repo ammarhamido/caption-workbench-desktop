@@ -34,7 +34,7 @@ pnpm tauri build --target universal-apple-darwin
 
 ### Output Locations (macOS)
 - `.app`: `src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Caption Workbench.app`
-- `.dmg`: `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/Caption Workbench_0.1.0_aarch64.dmg`
+- `.dmg`: `src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/Caption Workbench_<version>_aarch64.dmg`
 
 Install locally:
 ```sh
@@ -76,13 +76,13 @@ pnpm tauri build
 ```
 
 ### Output Locations (Windows)
-- **`.exe` Installer (NSIS):** `src-tauri\target\release\bundle\nsis\Caption Workbench_0.1.0_x64-setup.exe`
-- **`.msi` Installer:** `src-tauri\target\release\bundle\msi\Caption Workbench_0.1.0_x64_en-US.msi`
+- **`.exe` Installer (NSIS):** `src-tauri\target\release\bundle\nsis\Caption Workbench_<version>_x64-setup.exe`
+- **`.msi` Installer:** `src-tauri\target\release\bundle\msi\Caption Workbench_<version>_x64_en-US.msi`
 
 ### Windows Notes for Future Agents
-- `open_folder_in_file_manager` in `src-tauri/src/lib.rs` already uses `explorer` on Windows (`#[cfg(target_os = "windows")]`).
-- `find_binary()` in `src-tauri/src/lib.rs` searches `PATH` for `ffmpeg.exe` / `ffprobe.exe`. Consider adding common Windows paths (e.g., `C:\ffmpeg\bin`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`, and `app.path().resource_dir()` for bundled sidecars) and `CREATE_NO_WINDOW` (`0x08000000` via `std::os::windows::process::CommandExt`) so `ffmpeg` / `ffprobe` never flash a console window on Windows!
-- WebView2 supports H.264/HEVC/AV1 depending on installed system codecs; `prepare_video_preview` remuxes `.mkv` to `.mp4` (`-c:v copy -c:a aac`) identically on Windows. Note that if a Windows user lacks the Microsoft HEVC Video Extension for `.mp4` `<video>` playback, consider adding a fallback or optional `libmpv` / software decode path.
+- `open_folder_in_file_manager` in `src-tauri/src/lib.rs` spawns `explorer` via `.spawn()` (handling Explorer's non-zero exit code) on Windows (`#[cfg(target_os = "windows")]`).
+- `find_binary()` in `src-tauri/src/lib.rs` searches beside the app `.exe` (`exe_dir`, `exe_dir\ffmpeg`), `WinGet\Links`, `Scoop\shims`, `Chocolatey\bin`, `C:\ffmpeg\bin`, and `PATH` for `ffmpeg.exe` / `ffprobe.exe`, and `command_hidden()` sets `CREATE_NO_WINDOW` (`0x08000000`) so subprocesses never flash a console window on Windows.
+- WebView2 supports H.264/HEVC/AV1 depending on installed system codecs; `prepare_video_preview` remuxes `.mkv` to single-pass `.mp4` (`-c:v copy`, `-c:a aac` when needed) identically on Windows. For zero-cache 4K x265/HDR playback without relying on Microsoft HEVC Video Extensions, see the `libmpv` item in `ROADMAP_AND_TODO.md`.
 
 ---
 
@@ -103,4 +103,4 @@ pnpm tauri build
 
 ## 4. Automated Multi-OS Releases (GitHub Actions)
 
-See [`github-release-workflow.example.yml`](./github-release-workflow.example.yml). Copy it to `.github/workflows/release.yml` when ready to publish `.dmg` (Apple Silicon + Intel) and `.exe` (Windows) installers automatically from GitHub Releases without needing a local Windows machine.
+Configured in [`.github/workflows/release.yml`](../.github/workflows/release.yml). Pushing any `v*` tag (or running `workflow_dispatch` on the default branch) builds Windows (`.exe` / `.msi`) and macOS (`aarch64` + `x64` `.dmg`) installers automatically and attaches them to a GitHub Draft Release and workflow artifacts.
