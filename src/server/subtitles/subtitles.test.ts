@@ -163,6 +163,18 @@ describe("mergePreset", () => {
     expect(resolveColorHex("yellow")).toBe("#ffff00");
     expect(resolveColorHex("none")).toBeNull();
   });
+
+  it("wraps each line individually when joinLines is false", () => {
+    const multiOther = "1\n00:00:01,100 --> 00:00:03,000\nПервая строка\nВторая строка\n";
+    const out = mergePreset(
+      { name: "movie.ar.srt", text: "1\n00:00:01,000 --> 00:00:03,000\nمرحبا\n" },
+      { name: "movie.ru.srt", text: multiOther },
+      { mode: "nearest", thresholdMs: 1000, joinLines: false, mergeColor: "#ffba6b" },
+    );
+    expect(out.merged.text).toContain(
+      'مرحبا\n<font color="#ffba6b">Первая строка</font>\n<font color="#ffba6b">Вторая строка</font>',
+    );
+  });
 });
 
 describe("whole files", () => {

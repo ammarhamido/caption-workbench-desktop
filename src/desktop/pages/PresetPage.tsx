@@ -1,4 +1,4 @@
-import { Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChoiceSelect, Field, OptionCheckbox } from "@/client/components/Fields";
@@ -14,6 +14,7 @@ import {
   DEFAULT_PRESET_ID,
   createDefaultPreset,
   getActivePreset,
+  getSettings,
   saveSettings,
   useDesktopSettings,
   type MergePresetConfig,
@@ -29,19 +30,6 @@ function baseStem(name: string): string {
   return (dot > 0 ? name.slice(0, dot) : name).replace(/[\\/]/g, "_").trim() || "subtitles";
 }
 
-function presetsEqual(a: MergePresetConfig, b: MergePresetConfig): boolean {
-  return (
-    a.id === b.id &&
-    a.name === b.name &&
-    a.mode === b.mode &&
-    a.thresholdMs === b.thresholdMs &&
-    a.joinLines === b.joinLines &&
-    a.baseColor === b.baseColor &&
-    a.mergeColor === b.mergeColor &&
-    a.mergeOnTop === b.mergeOnTop
-  );
-}
-
 export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => void }) {
   const settings = useDesktopSettings();
   const savedActive = getActivePreset(settings);
@@ -49,99 +37,93 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
   const [base, setBase] = useState<File[]>([]);
   const [other, setOther] = useState<File[]>([]);
   const [extras, setExtras] = useState<File[]>([]);
-  const [draft, setDraft] = useState<MergePresetConfig>(() => ({ ...savedActive }));
+  const [nameInput, setNameInput] = useState(() => savedActive.name);
   const [thresholdInput, setThresholdInput] = useState(() => String(savedActive.thresholdMs));
 
   useEffect(() => {
-    setDraft({ ...savedActive });
+    setNameInput(savedActive.name);
     setThresholdInput(String(savedActive.thresholdMs));
-  }, [savedActive]);
+  }, [savedActive.id]);
 
-  const dirty = !presetsEqual(draft, savedActive);
   const folderName = base[0] ? `srt-${baseStem(base[0].name)}` : "srt-<base-file-name>";
   const presetItems = settings.presets.map((p) => ({ value: p.id, label: p.name }));
-  const isDefaultPreset = draft.id === DEFAULT_PRESET_ID;
+  const isDefaultPreset = savedActive.id === DEFAULT_PRESET_ID;
   const canDelete = !isDefaultPreset && settings.presets.length > 1;
 
-  function validatePresetFields(): string | null {
-    if (!draft.name.trim()) return "Enter a preset name.";
-    if (draft.mode === "nearest" && !/^\d+$/.test(thresholdInput.trim())) {
-      return "Enter the threshold in whole milliseconds.";
-    }
-    return null;
+  function commitPresetPatch(patch: Partial<MergePresetConfig>) {
+    const latest = getSettings();
+    const current = getActivePreset(latest);
+    const updated: MergePresetConfig = { ...current, ...patch };
+    const nextPresets = latest.presets.map((p) => (p.id === updated.id ? updated : p));
+    void saveSettings({ ...latest, presets: nextPresets, activePresetId: updated.id });
   }
 
   async function selectPreset(nextId: string) {
-    const chosen = settings.presets.find((p) => p.id === nextId);
+    const latest = getSettings();
+    const chosen = latest.presets.find((p) => p.id === nextId);
     if (!chosen) return;
-    await saveSettings({ ...settings, activePresetId: chosen.id });
-    setDraft({ ...chosen });
+    await saveSettings({ ...latest, activePresetId: chosen.id });
+    setNameInput(chosen.name);
     setThresholdInput(String(chosen.thresholdMs));
   }
 
-  async function saveDraftPreset() {
-    const err = validatePresetFields();
-    if (err) {
-      toast.error(err);
-      return;
-    }
-    const cleanDraft: MergePresetConfig = {
-      ...draft,
-      name: draft.name.trim(),
-      thresholdMs: Number(thresholdInput.trim()) || 1000,
-    };
-    const nextPresets = settings.presets.map((p) => (p.id === cleanDraft.id ? cleanDraft : p));
-    await saveSettings({ ...settings, presets: nextPresets, activePresetId: cleanDraft.id });
-    toast.success(`Saved preset "${cleanDraft.name}". Fetch & Preset will use these settings.`);
-  }
-
   async function createNewPreset() {
-    const cleanThreshold = /^\d+$/.test(thresholdInput.trim()) ? Number(thresholdInput.trim()) : 1000;
+    const latest = getSettings();
+    const basePreset = getActivePreset(latest);
+    const cleanThreshold = /^\d+$/.test(thresholdInput.trim()) ? Number(thresholdInput.trim()) : basePreset.thresholdMs;
     const newId = `preset-${crypto.randomUUID().slice(0, 8)}`;
-    const nextNumber = settings.presets.length + 1;
+    const nextNumber = latest.presets.length + 1;
     const created: MergePresetConfig = {
-      ...draft,
+      ...basePreset,
       id: newId,
       name: `Custom Preset ${nextNumber}`,
       thresholdMs: cleanThreshold,
     };
     await saveSettings({
-      ...settings,
-      presets: [...settings.presets, created],
+      ...latest,
+      presets: [...latest.presets, created],
       activePresetId: created.id,
     });
-    setDraft(created);
+    setNameInput(created.name);
     setThresholdInput(String(created.thresholdMs));
-    toast.success(`Created "${created.name}". Edit its settings and click Save Preset.`);
+    toast.success(`Created "${created.name}". Changes save automatically.`);
   }
 
   async function deleteCurrentPreset() {
     if (!canDelete) return;
-    const remaining = settings.presets.filter((p) => p.id !== draft.id);
+    const latest = getSettings();
+    const remaining = latest.presets.filter((p) => p.id !== savedActive.id);
     const nextActive = remaining[0] ?? createDefaultPreset();
     await saveSettings({
-      ...settings,
+      ...latest,
       presets: remaining,
       activePresetId: nextActive.id,
     });
-    toast.success(`Deleted preset "${draft.name}".`);
+    setNameInput(nextActive.name);
+    setThresholdInput(String(nextActive.thresholdMs));
+    toast.success(`Deleted preset "${savedActive.name}".`);
   }
 
   async function resetDefaultPreset() {
+    const latest = getSettings();
     const fresh = createDefaultPreset();
-    const nextPresets = settings.presets.map((p) => (p.id === DEFAULT_PRESET_ID ? fresh : p));
-    await saveSettings({ ...settings, presets: nextPresets, activePresetId: DEFAULT_PRESET_ID });
-    setDraft(fresh);
+    const nextPresets = latest.presets.map((p) => (p.id === DEFAULT_PRESET_ID ? fresh : p));
+    await saveSettings({ ...latest, presets: nextPresets, activePresetId: DEFAULT_PRESET_ID });
+    setNameInput(fresh.name);
     setThresholdInput(String(fresh.thresholdMs));
     toast.success("Reset default preset.");
   }
 
   function check(): string | null {
     if (base.length === 0 || other.length === 0) return "Add a base file and a file to merge.";
-    return validatePresetFields();
+    if (!nameInput.trim()) return "Enter a preset name.";
+    if (savedActive.mode === "nearest" && !/^\d+$/.test(thresholdInput.trim())) {
+      return "Enter the threshold in whole milliseconds.";
+    }
+    return null;
   }
 
-  const resolvedThreshold = /^\d+$/.test(thresholdInput.trim()) ? Number(thresholdInput.trim()) : draft.thresholdMs;
+  const resolvedThreshold = /^\d+$/.test(thresholdInput.trim()) ? Number(thresholdInput.trim()) : savedActive.thresholdMs;
 
   return (
     <Page>
@@ -161,13 +143,9 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
               items={presetItems}
               testId="preset-selector"
             />
-            {dirty ? <Badge variant="secondary">Unsaved changes</Badge> : null}
+            <Badge variant="outline">Auto-saved for Preset & Fetch</Badge>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" disabled={!dirty} onClick={() => void saveDraftPreset()}>
-              <Save className="size-3.5" aria-hidden />
-              Save Preset
-            </Button>
             <Button type="button" size="sm" variant="outline" onClick={() => void createNewPreset()}>
               <Plus className="size-3.5" aria-hidden />
               New Preset
@@ -190,21 +168,25 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
           <Field label="Preset name" htmlFor="preset-name">
             <Input
               id="preset-name"
-              value={draft.name}
-              onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
+              value={nameInput}
+              onChange={(e) => {
+                const val = e.target.value;
+                setNameInput(val);
+                if (val.trim()) commitPresetPatch({ name: val.trim() });
+              }}
               className="bg-card"
             />
           </Field>
           <ChoiceSelect
             label="Merge mode"
-            value={draft.mode}
-            onChange={(mode) => setDraft((prev) => ({ ...prev, mode }))}
+            value={savedActive.mode}
+            onChange={(mode) => commitPresetPatch({ mode })}
             items={PRESET_MODES}
             testId="preset-mode"
           />
         </div>
 
-        {draft.mode === "nearest" ? (
+        {savedActive.mode === "nearest" ? (
           <div className="space-y-3">
             <Field
               label="Nearest cue threshold"
@@ -220,7 +202,7 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
                     const val = e.target.value;
                     setThresholdInput(val);
                     if (/^\d+$/.test(val.trim())) {
-                      setDraft((prev) => ({ ...prev, thresholdMs: Number(val.trim()) }));
+                      commitPresetPatch({ thresholdMs: Number(val.trim()) });
                     }
                   }}
                   className="w-28 bg-card"
@@ -230,8 +212,8 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
             </Field>
             <OptionCheckbox
               name="joinLines"
-              checked={draft.joinLines}
-              onChange={(joinLines) => setDraft((prev) => ({ ...prev, joinLines }))}
+              checked={savedActive.joinLines}
+              onChange={(joinLines) => commitPresetPatch({ joinLines })}
             >
               Join each subtitle's lines first
             </OptionCheckbox>
@@ -241,15 +223,15 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
         <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
           <ColorField
             label="Base text colour"
-            value={draft.baseColor}
-            onChange={(baseColor) => setDraft((prev) => ({ ...prev, baseColor }))}
+            value={savedActive.baseColor}
+            onChange={(baseColor) => commitPresetPatch({ baseColor })}
             testId="preset-base-color"
             defaultCustomHex="#ffffff"
           />
           <ColorField
             label="Merged text colour"
-            value={draft.mergeColor}
-            onChange={(mergeColor) => setDraft((prev) => ({ ...prev, mergeColor }))}
+            value={savedActive.mergeColor}
+            onChange={(mergeColor) => commitPresetPatch({ mergeColor })}
             testId="preset-merge-color"
             defaultCustomHex="#ffff00"
           />
@@ -257,8 +239,8 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
 
         <OptionCheckbox
           name="mergeOnTop"
-          checked={draft.mergeOnTop}
-          onChange={(mergeOnTop) => setDraft((prev) => ({ ...prev, mergeOnTop }))}
+          checked={savedActive.mergeOnTop}
+          onChange={(mergeOnTop) => commitPresetPatch({ mergeOnTop })}
         >
           Show merged text at the top of the screen
         </OptionCheckbox>
@@ -289,13 +271,13 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
         tool="preset"
         files={{ base, merge: other, extras }}
         options={{
-          presetName: draft.name.trim() || savedActive.name,
-          mode: draft.mode,
+          presetName: nameInput.trim() || savedActive.name,
+          mode: savedActive.mode,
           thresholdMs: resolvedThreshold,
-          joinLines: draft.joinLines,
-          baseColor: draft.baseColor,
-          mergeColor: draft.mergeColor,
-          mergeOnTop: draft.mergeOnTop,
+          joinLines: savedActive.joinLines,
+          baseColor: savedActive.baseColor,
+          mergeColor: savedActive.mergeColor,
+          mergeOnTop: savedActive.mergeOnTop,
         }}
         check={check}
         onNavigate={onNavigate}

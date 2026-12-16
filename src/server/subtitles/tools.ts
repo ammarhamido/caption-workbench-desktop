@@ -274,7 +274,12 @@ export type MergeOptions = {
 
 function paint(text: string, color: SubtitleColor): string {
   const hex = resolveColorHex(color);
-  return hex ? `<font color="${hex}">${text}</font>` : text;
+  if (!hex) return text;
+  // Wrap each non-empty line separately so line-based video players preserve colours when joinLines is off.
+  return text
+    .split("\n")
+    .map((line) => (line.trim() ? `<font color="${hex}">${line}</font>` : line))
+    .join("\n");
 }
 
 export function merge(
