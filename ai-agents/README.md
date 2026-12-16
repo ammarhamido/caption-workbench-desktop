@@ -16,12 +16,15 @@ Caption Workbench Desktop is a standalone **Tauri v2** offline application (sepa
 
 ---
 
-## 2. Files Inside `ai-agents/`
+## 2. Documentation Map
+
+- [`../handoff.md`](../handoff.md) — Complete `v0.2.5` snapshot, workflow details, technical constraints, and verified test counts
+- Files inside `ai-agents/`:
 
 | File | Purpose |
 | --- | --- |
 | [`README.md`](./README.md) | Entry point: quick commands, overview, and critical gotchas |
-| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Deep dive into subtitle engine, desktop storage/runner, 4K streaming, and Fetch |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Deep dive into subtitle engine, desktop storage/presets, runner, 4K streaming, and Fetch |
 | [`OS_BUILD_AND_SETUP.md`](./OS_BUILD_AND_SETUP.md) | Setup, prerequisites, and build commands for macOS, Windows (`.exe`), Linux, and CI |
 | [`ROADMAP_AND_TODO.md`](./ROADMAP_AND_TODO.md) | Completed milestones and backlog for future improvements |
 
@@ -33,7 +36,7 @@ Caption Workbench Desktop is a standalone **Tauri v2** offline application (sepa
 # 1. Install JS dependencies
 pnpm install --frozen-lockfile
 
-# 2. Run Vitest unit tests (subtitle parsers, Windows-1256/1251 detection, preset)
+# 2. Run Vitest unit tests (`src/**/*.test.ts`: subtitle tools, Windows-1256/1251 detection, overlap merge, custom hex, preset storage)
 pnpm test
 
 # 3. Typecheck TypeScript
@@ -69,7 +72,8 @@ pnpm tauri build --target aarch64-apple-darwin
    - Without `@source "../client"`, shadcn/Base UI classes disappear from `dist-desktop/` and the UI becomes unstyled. Always check that `dist-desktop/assets/*.css` is ~70+ KB.
 
 2. **Desktop Routing & Persistent Tab State (`src/desktop/App.tsx`):**
-   - Always use `DesktopPage`, `DesktopShell`, `DesktopBackLink` (`src/desktop/components/DesktopShell.tsx`) and `DesktopToolForm`, `OptionsCard` (`src/desktop/components/DesktopToolForm.tsx`).
+   - Always use `DesktopPage`, `DesktopShell`, `DesktopBackLink` (`src/desktop/components/DesktopShell.tsx`), `DesktopToolForm`, `OptionsCard` (`src/desktop/components/DesktopToolForm.tsx`), and `ColorField` (`src/desktop/components/ColorField.tsx`).
+   - Reactive settings/preset changes (`presets`, `activePresetId`) propagate across tabs via `useDesktopSettings()` in `src/desktop/storage.ts`.
    - Working views (`/fetch`, `/preset`, `/sync`, `/convert`, `/clean`, `/merge`, `/encoding`) remain mounted and hidden via `hidden` when switching tabs so open videos, cues, offsets, and Fetch results stay intact.
 
 3. **Tauri Drag & Drop (`src-tauri/tauri.conf.json`):**

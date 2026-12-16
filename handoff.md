@@ -21,6 +21,7 @@
 ### Recent Git History (`main` in `/Users/ammar/caption-workbench-desktop`)
 
 ```text
+2c63528 Sync handoff.md and ROADMAP_AND_TODO.md with v0.2.5
 ae380f1 Add Match overlapping cues (Overlap) option to Preset and Merge (v0.2.5)
 b046e67 Wrap multi-line subtitle colours per line and auto-save Preset edits (v0.2.4)
 5fc3c9a Add customizable Merge Presets, 7-color + Custom Hex selector, and reactive Fetch preset binding (v0.2.3)
@@ -93,7 +94,7 @@ caption-workbench-desktop/
 ├── src/
 │   ├── server/subtitles/                 # Pure TS engine (cue.ts, encoding.ts, parse.ts, write.ts, tools.ts, subtitles.test.ts)
 │   ├── client/                           # Shared Base UI primitives (components/ui/), reusable widgets, format.ts, styles/app.css
-│   └── desktop/                          # Tauri React 19 SPA (App.tsx, runner.ts, storage.ts, languages.ts, components/, pages/)
+│   └── desktop/                          # Tauri React 19 SPA (App.tsx, runner.ts, storage.ts, storage.test.ts, languages.ts, components/, pages/)
 └── src-tauri/
     ├── Cargo.toml / tauri.conf.json / capabilities/default.json / icons/
     └── src/                              # lib.rs, video_server.rs, fingerprint.rs, providers.rs, main.rs

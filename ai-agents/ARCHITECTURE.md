@@ -25,10 +25,11 @@ caption-workbench-desktop/
 │       ├── desktop.css        # Imports app.css + @source "../client" & "."
 │       ├── main.tsx           # React root
 │       ├── App.tsx            # Hash router & persistent tab mounting
-│       ├── storage.ts         # AppData persistence (settings.json, jobs.json, jobs/<id>/)
+│       ├── storage.ts         # AppData persistence (settings.json, jobs.json, jobs/<id>/) + reactive settings
+│       ├── storage.test.ts    # Vitest unit tests for preset & settings normalization
 │       ├── runner.ts          # In-process tool & preset runner + auto-save
 │       ├── languages.ts       # Supported Fetch / UI subtitle language definitions
-│       ├── components/        # DesktopShell, DesktopPage, DesktopToolForm, OptionsCard
+│       ├── components/        # DesktopShell, DesktopPage, DesktopToolForm, OptionsCard, ColorField
 │       └── pages/             # HomePage, FetchPage, PresetPage, SyncPage, ToolPages, JobsPages, SettingsPage
 ├── src-tauri/                 # Tauri v2 Rust backend
 │   ├── Cargo.toml
@@ -56,7 +57,7 @@ All subtitle operations are pure functions operating on `Uint8Array` / `string`:
   - `mergePreset(base, other, options)`:
     1. Converts both files to UTF-8 SRT (`keepTop: true`).
     2. Deduplicates output filenames if both share the same stem.
-    3. Merges using configurable `PresetOptions` (`mode`: `"nearest" | "simple"`, `thresholdMs`, `joinLines`, `matchOverlap`, `baseColor`, `mergeColor`, `mergeOnTop` — supporting all 7 `PALETTE` colours plus `#RGB`/`#RRGGBB` custom hex via `normalizeHexColor`, wrapping each line individually in `<font color="...">` tags, and combining split overlapping cues when `matchOverlap` is enabled).
+    3. Merges using configurable `PresetOptions` (`mode`: `"nearest" | "simple"`, `thresholdMs`, `joinLines`, `matchOverlap`, `baseColor`, `mergeColor`, `mergeOnTop` — supporting all 7 `PALETTE` colours plus `#RGB`/`#RRGGBB` custom hex normalized to `#rrggbb` via `normalizeHexColor`, wrapping each non-empty line individually in `<font color="...">...</font>` tags via `paint()`, and falling back to time-overlap matching in `findNearestOrOverlapBaseIndex()` when `matchOverlap` is enabled).
     4. Returns `folderName: "srt-<base-stem>"`, `baseSrt`, `mergeSrt`, `merged`.
 
 ---
@@ -71,6 +72,10 @@ All subtitle operations are pure functions operating on `Uint8Array` / `string`:
   - `settings.json` (`autoSaveDir`, `autoSaveAllTools`, `fetchLanguages`, `presets`, `activePresetId`, `providers`) + mirrored in `localStorage` and reactive via `useDesktopSettings()`.
   - `jobs.json` (up to 200 recent job records).
   - `jobs/<jobId>/<fileId>_<name>` (input & output bytes).
+- **Auto-Saved Preset Management (`storage.ts`, `PresetPage.tsx`, `ColorField.tsx`, `runner.ts`)**:
+  - `MergePresetConfig` (`presets` + `activePresetId` in `settings.json`, normalized with `DEFAULT_PRESET_ID` / `createDefaultPreset()` fallback) propagates reactively across views via `useDesktopSettings()` and `getActivePreset()`.
+  - `PresetPage.tsx` commits changes automatically as edits occur and supports `+ New Preset`, Reset default, and Delete custom presets, with `ColorField` supporting 7 `PALETTE` colours + `Custom Hex…`.
+  - `runner.ts` accepts `presetToMergeOptions(preset)` + `presetName` in `runDesktopPreset()`.
 - **Auto-Save Behavior**:
   - When `settings.autoSaveDir` is set:
     - **`preset`** always creates `<autoSaveDir>/srt-<base-stem>/` with `<base>.merged.srt`, `<base>.srt`, and `<merge>.srt`.
@@ -105,4 +110,4 @@ All subtitle operations are pure functions operating on `Uint8Array` / `string`:
 
 - **`fingerprint_video(path)`**: Computes OpenSubtitles 64-bit `moviehash` (head 64 KB + tail 64 KB + byte size — sub-millisecond regardless of video codec/size) and parses title, year, season/episode, resolution, source, codec, and release group from filenames.
 - **Parallel search & smart scoring**: Queries OpenSubtitles, SubDL, and SubSource concurrently (with configurable auto-fetch languages including English, Arabic, Russian, Ukrainian, etc., optional TMDB ID lookup, and per-search caching) and normalizes downloaded subtitles/zip entries to `.srt`.
-- **Direct handoff**: Supports 1-click **Download & Run Preset** (converts + merges into `srt-<name>/`) and **Merge & Open in 4K Sync** (passes original `videoPath` + merged SRT bytes to `SyncPage.tsx`).
+- **Direct handoff**: Reads the active preset reactively via `useDesktopSettings()`, `getActivePreset()`, and `presetToMergeOptions()` (without affecting `fingerprint_video` or `search_subtitles`): supports 1-click **Download & Run Preset** (converts + merges into `srt-<name>/`) and **Merge & Open in 4K Sync** (passes original `videoPath` + merged SRT bytes to `SyncPage.tsx`).

@@ -104,3 +104,5 @@ pnpm tauri build
 ## 4. Automated Multi-OS Releases (GitHub Actions)
 
 Configured in [`.github/workflows/release.yml`](../.github/workflows/release.yml). Pushing any `v*` tag (or running `workflow_dispatch` on the default branch) builds Windows (`.exe` / `.msi`) and macOS (`aarch64` + `x64` `.dmg`) installers automatically and attaches them to a GitHub Draft Release and workflow artifacts.
+
+For the verified `v0.2.5` snapshot and check results across suites, see [`../handoff.md`](../handoff.md).

@@ -6,23 +6,23 @@ This repository is the **standalone Desktop edition**, separated from the EveryA
 
 ## Required Reading Before Non-Trivial Changes
 
-- Read `.agents/skills/caption-workbench-desktop/SKILL.md` and `ai-agents/README.md`.
+- Read `handoff.md` (complete `v0.2.5` technical handoff), `.agents/skills/caption-workbench-desktop/SKILL.md`, and `ai-agents/README.md`.
 - For architecture details, read `ai-agents/ARCHITECTURE.md`.
 - For macOS/Windows/Linux prerequisites and GitHub Actions release builds, read `ai-agents/OS_BUILD_AND_SETUP.md`.
 - For backlog and upcoming milestones (such as `libmpv` integration), read `ai-agents/ROADMAP_AND_TODO.md`.
 
 ## Repository Layout & Architecture Rules
 
-- `src/desktop/`: React 19 SPA (`App.tsx`, `runner.ts`, `storage.ts`, `languages.ts`, `components/`, `pages/`).
-- `src/server/subtitles/`: Pure TypeScript subtitle engine (`cue.ts`, `encoding.ts`, `parse.ts`, `write.ts`, `tools.ts`, `subtitles.test.ts`). Keep this directory runtime-agnostic (zero Node/Cloudflare/browser-DOM globals).
+- `src/desktop/`: React 19 SPA (`App.tsx`, `runner.ts`, `storage.ts`, `storage.test.ts`, `languages.ts`, `components/`, `pages/`).
+- `src/server/subtitles/`: Pure TypeScript subtitle engine (`cue.ts`, `encoding.ts`, `parse.ts`, `write.ts`, `tools.ts`, `subtitles.test.ts`). Keep this directory runtime-agnostic (zero Node/Cloudflare/browser-DOM globals). Note `paint()` wraps non-empty lines individually in `<font color="...">...</font>`, and `merge()`/`mergePreset()` support `matchOverlap` + 7 `PALETTE` colours + `#RGB`/`#RRGGBB` custom hex (`normalizeHexColor()`).
 - `src/client/`: Shared Base UI primitives (`components/ui/`), `Fields.tsx`, `FileDrop.tsx`, `PageHeader.tsx`, `ConfirmDelete.tsx`, `SegmentedToggle.tsx`, `lib/format.ts`, and `styles/app.css` (`openseo` light / `openseo-dark` dark tokens).
 - `src-tauri/src/`: Rust Tauri v2 backend (`lib.rs`, `video_server.rs`, `fingerprint.rs`, `providers.rs`, `main.rs`).
 
 ### Non-Negotiable Desktop Rules
 
-1. **Shell & Routing (`src/desktop/App.tsx`):**
-   - Use `DesktopPage`, `DesktopShell`, `DesktopBackLink` (`src/desktop/components/DesktopShell.tsx`) and `DesktopToolForm`, `OptionsCard` (`src/desktop/components/DesktopToolForm.tsx`).
-   - Keep working routes (`/fetch`, `/preset`, `/sync`, `/convert`, `/clean`, `/merge`, `/encoding`) mounted and hide inactive routes with `hidden` so switching tabs never drops open files, search results, or active timing edits.
+1. **Shell, Routing & Presets (`src/desktop/App.tsx`, `src/desktop/storage.ts`):**
+   - Use `DesktopPage`, `DesktopShell`, `DesktopBackLink` (`src/desktop/components/DesktopShell.tsx`), `DesktopToolForm`, `OptionsCard` (`src/desktop/components/DesktopToolForm.tsx`), and `ColorField` (`src/desktop/components/ColorField.tsx`).
+   - Share persisted preset changes across tabs via `useDesktopSettings()`, and keep working routes (`/fetch`, `/preset`, `/sync`, `/convert`, `/clean`, `/merge`, `/encoding`) mounted with `hidden` so switching tabs never drops open files, search results, or active timing edits.
 2. **UI Styling (`src/desktop/desktop.css` + `src/client/styles/app.css`):**
    - Components use `@base-ui/react` (`render` prop, not Radix `asChild`).
    - Use theme tokens (`bg-card`, `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `text-primary`) and preserve `@source "../client";` and `@source ".";` in `src/desktop/desktop.css`.
@@ -40,7 +40,7 @@ This repository is the **standalone Desktop edition**, separated from the EveryA
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm test                                      # Vitest unit tests (src/server/subtitles/)
+pnpm test                                      # Vitest unit tests (src/**/*.test.ts: subtitles + preset storage)
 pnpm types:check                               # TypeScript typecheck (tsc --noEmit)
 pnpm build:desktop                             # Production SPA bundle (dist-desktop/)
 cargo test --manifest-path src-tauri/Cargo.toml

@@ -34,7 +34,7 @@ Use this backlog when the user asks to expand Caption Workbench.
 - [ ] **Inline Cue Text & Timestamp Editing in `SyncPage.tsx`:**
   - Allow editing an individual cue's start/end time or text directly in the Cue List and reflecting it live in the 4K preview.
 - [ ] **Subtitle Overlay Customization in `SyncPage.tsx`:**
-  - Font size slider, bottom margin, and preview toggle for yellow/merged tracks (`mergeColor: yellow`).
+  - Font size slider, bottom margin, and preview toggle for merged/custom-color tracks.
 - [ ] **Keyboard Shortcuts in 4K Sync:**
   - `Space` (Play/Pause), `Left`/`Right` (`±1s` or `±1f`), `[` / `]` (`-50ms` / `+50ms`), `J`/`K` (Prev/Next cue).
 - [ ] **Optional `libmpv` Engine (Instant 4K x265 / HDR / AV1 / DTS Without Cache):**
@@ -52,4 +52,4 @@ Use this backlog when the user asks to expand Caption Workbench.
 - [ ] **Auto-Updater (`tauri-plugin-updater`):**
   - Check GitHub Releases when online and allow one-click updates while keeping full offline operation.
 - [ ] **Desktop Unit/Integration Tests:**
-  - Add tests for `src/desktop/runner.ts` (`preset` folder output, `Windows-1256` -> UTF-8 SRT + Yellow merge + `autoSaveDir` invocation).
+  - Add runner integration tests for `src/desktop/runner.ts` (`preset` folder output, `Windows-1256` -> UTF-8 SRT + merge + `autoSaveDir` invocation); `src/desktop/storage.test.ts` already covers preset & settings normalization.
