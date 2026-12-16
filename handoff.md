@@ -8,14 +8,14 @@
 ## 1. Project Identity & Current State
 
 - **Repository Path:** `/Users/ammar/caption-workbench-desktop`
-- **Git Branch & Head:** `main` (`0.2.4` — per-line `<font>` wrapping in `tools.ts` + auto-saved Preset edits)
+- **Git Branch & Head:** `main` (`0.2.5` — Overlap cue matching in Preset & Merge, per-line `<font>` wrapping, auto-saved Preset edits)
 - **App Name / Identifier:** `Caption Workbench` / `com.ammarhamido.captionworkbench`
-- **Current Version:** `0.2.4` (aligned across `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`)
+- **Current Version:** `0.2.5` (aligned across `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`)
 - **Targets Supported:**
   - **macOS:** Apple Silicon (`aarch64-apple-darwin`) and Intel (`x86_64-apple-darwin`) `.app` / `.dmg`
   - **Windows:** 64-bit (`x86_64-pc-windows-msvc`) `.exe` (NSIS) / `.msi`
   - **Linux:** Native Tauri bundles (`.AppImage` / `.deb`)
-- **Local macOS Installed App:** `/Applications/Caption Workbench.app` (`CFBundleShortVersionString`: `0.2.4`)
+- **Local macOS Installed App:** `/Applications/Caption Workbench.app` (`CFBundleShortVersionString`: `0.2.5`)
 - **GitHub Releases History Note:** Earlier tags `v0.2.0` (`8aa256f`), `v0.2.1` (`08aa9f1`), and `v0.2.2` (`93083f2`) were built via GitHub Actions on the original repo's `desktop-tauri` branch before splitting into this standalone directory.
 
 ### Recent Git History (`main` in `/Users/ammar/caption-workbench-desktop`)
@@ -41,7 +41,7 @@ c2046a5 Use transparent anti-aliased PNG app icon without white corners
 - Accepts **Base file**, **File to merge**, plus optional **Extra subtitle files** (e.g., Russian/Ukrainian tracks).
 - Auto-detects encodings in `src/server/subtitles/encoding.ts` (`UTF-8`, `UTF-16`, `Windows-1256` Arabic, `Windows-1251` Russian/Ukrainian Cyrillic, `Windows-1252`, ISO-8859-1/2/5/15).
 - Persists named presets (`presets` + `activePresetId` in `settings.json` via `storage.ts`, reactive across tabs via `useDesktopSettings()`), allowing users to create (`+ New Preset`), edit with instant auto-save, reset the default, or delete custom presets; `paint()` in `tools.ts` wraps each non-empty line in `<font color="...">...</font>` individually so multi-line cues preserve colours cleanly in line-based players even when `joinLines` is off.
-- Editable rules per preset: `name`, `mode` (`nearest` / `simple`), `thresholdMs`, **`joinLines`** (`Join each subtitle's lines first`), `baseColor` & `mergeColor` (`7` `PALETTE` colors + **`Custom Hex…`** picker/`#RRGGBB` validated via `normalizeHexColor`), and `mergeOnTop`.
+- Editable rules per preset: `name`, `mode` (`nearest` / `simple`), `thresholdMs`, **`joinLines`** (`Join each subtitle's lines first`), **`matchOverlap`** (`Match overlapping cues (Overlap)` — falls back from `thresholdMs` to meaningful time overlap and consolidates split secondary lines cleanly into the base cue), `baseColor` & `mergeColor` (`7` `PALETTE` colors + **`Custom Hex…`** picker/`#RRGGBB` validated via `normalizeHexColor`), and `mergeOnTop`.
 - Saves outputs + archive (`srt-<base>.zip`), and when `settings.autoSaveDir` is set, writes all SRT outputs into `<autoSaveDir>/srt-<base-name>/`.
 
 ### B. Automatic Subtitle Downloader (`FetchPage.tsx`, `fingerprint.rs`, `providers.rs`, `languages.ts`)
@@ -163,14 +163,14 @@ pnpm tauri build --target aarch64-apple-darwin  # Apple Silicon .app + .dmg
 
 ---
 
-## 6. Verified Check Results (Observed on `2026-12-16` for `v0.2.4`)
+## 6. Verified Check Results (Observed on `2026-12-16` for `v0.2.5`)
 
 All commands below were executed directly in `/Users/ammar/caption-workbench-desktop`:
 
 | Check Command | Result | Details Observed |
 | --- | --- | --- |
-| `pnpm test` (`vitest run`) | **Passed** | `2` test files (`src/server/subtitles/subtitles.test.ts` 28 tests, `src/desktop/storage.test.ts` 1 test), **29 / 29** tests passed |
+| `pnpm test` (`vitest run`) | **Passed** | `2` test files (`src/server/subtitles/subtitles.test.ts` 29 tests, `src/desktop/storage.test.ts` 1 test), **30 / 30** tests passed |
 | `pnpm types:check` (`tsc --noEmit`) | **Passed** | Exit code `0` (strict TypeScript, zero Cloudflare types dependency) |
 | `pnpm build:desktop` | **Passed** | Vite desktop bundle + Tailwind v4 CSS |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | **Passed** | **9 / 9** Rust unit tests passed, `0` failed |
-| `pnpm tauri build --target aarch64-apple-darwin` | **Passed** | Built and installed `/Applications/Caption Workbench.app` (`0.2.4`) |
+| `pnpm tauri build --target aarch64-apple-darwin` | **Passed** | Built and installed `/Applications/Caption Workbench.app` (`0.2.5`) |

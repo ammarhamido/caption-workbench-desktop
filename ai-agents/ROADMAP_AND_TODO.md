@@ -40,7 +40,7 @@ Use this backlog when the user asks to expand Caption Workbench.
 ---
 
 - [x] **Customizable Merge Presets + Custom Hex & Fetch Sync Integration (`PresetPage`, `ColorField`, `FetchPage`, `storage.ts`):**
-  - Users can create, edit, save, rename, reset, and delete merge presets (`mode`: Nearest/Simple, `thresholdMs`, `joinLines`, `baseColor`, `mergeColor` with 7 `PALETTE` presets + `Custom Hex…`, and `mergeOnTop`).
+  - Users can create, edit, auto-save, rename, reset, and delete merge presets (`mode`: Nearest/Simple, `thresholdMs`, `joinLines`, `matchOverlap`, `baseColor`, `mergeColor` with 7 `PALETTE` presets + `Custom Hex…`, and `mergeOnTop`).
   - `FetchPage.tsx` (`Download & Run Preset` and `Merge & Open in 4K Sync`) reads and applies the active preset reactively via `useDesktopSettings()`.
 
 ---

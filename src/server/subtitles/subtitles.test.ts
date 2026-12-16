@@ -175,6 +175,30 @@ describe("mergePreset", () => {
       'مرحبا\n<font color="#ffba6b">Первая строка</font>\n<font color="#ffba6b">Вторая строка</font>',
     );
   });
+
+  it("matches split overlapping cues into the base cue when matchOverlap is enabled", () => {
+    const ar = "1\n00:01:49,666 --> 00:01:53,586\nلذا، سنختبر رد فعله\n";
+    const ru =
+      "1\n00:01:49,694 --> 00:01:51,738\nПоэтому мы собираемся\n\n" +
+      "2\n00:01:51,738 --> 00:01:53,781\nпроверить его реакцию.\n";
+
+    const joinedOverlap = mergePreset(
+      { name: "a.ar.srt", text: ar },
+      { name: "a.ru.srt", text: ru },
+      { mode: "nearest", thresholdMs: 1000, joinLines: true, matchOverlap: true, mergeColor: "#ffba6b" },
+    );
+    expect(joinedOverlap.merged.text).toBe(
+      '1\n00:01:49,666 --> 00:01:53,586\nلذا، سنختبر رد فعله\n<font color="#ffba6b">Поэтому мы собираемся проверить его реакцию.</font>\n',
+    );
+
+    const topOverlap = mergePreset(
+      { name: "a.ar.srt", text: ar },
+      { name: "a.ru.srt", text: ru },
+      { mode: "nearest", thresholdMs: 1000, joinLines: false, matchOverlap: true, mergeColor: "#ffba6b", mergeOnTop: true },
+    );
+    expect(topOverlap.merged.text).toContain('{\\an8}<font color="#ffba6b">Поэтому мы собираемся</font>\n<font color="#ffba6b">проверить его реакцию.</font>');
+    expect(topOverlap.merged.text.match(/\{\\an8\}/g)?.length).toBe(1);
+  });
 });
 
 describe("whole files", () => {

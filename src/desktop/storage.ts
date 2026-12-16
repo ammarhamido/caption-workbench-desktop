@@ -19,6 +19,7 @@ export interface MergePresetConfig {
   mode: "nearest" | "simple";
   thresholdMs: number;
   joinLines: boolean;
+  matchOverlap: boolean;
   baseColor: SubtitleColor;
   mergeColor: SubtitleColor;
   mergeOnTop: boolean;
@@ -53,6 +54,7 @@ export function createDefaultPreset(): MergePresetConfig {
     mode: "nearest",
     thresholdMs: 1000,
     joinLines: false,
+    matchOverlap: false,
     baseColor: "none",
     mergeColor: "yellow",
     mergeOnTop: false,
@@ -151,6 +153,7 @@ function normalizePreset(raw: unknown, index: number): MergePresetConfig | null 
     mode,
     thresholdMs,
     joinLines: typeof item.joinLines === "boolean" ? item.joinLines : fallback.joinLines,
+    matchOverlap: typeof item.matchOverlap === "boolean" ? item.matchOverlap : fallback.matchOverlap,
     baseColor: normalizePresetColor(item.baseColor, fallback.baseColor),
     mergeColor: normalizePresetColor(item.mergeColor, fallback.mergeColor),
     mergeOnTop: typeof item.mergeOnTop === "boolean" ? item.mergeOnTop : fallback.mergeOnTop,
@@ -216,6 +219,7 @@ export function presetToMergeOptions(preset: MergePresetConfig): PresetOptions {
     mode: preset.mode,
     thresholdMs: preset.thresholdMs,
     joinLines: preset.joinLines,
+    matchOverlap: preset.matchOverlap,
     baseColor: preset.baseColor,
     mergeColor: preset.mergeColor,
     mergeOnTop: preset.mergeOnTop,
@@ -233,6 +237,7 @@ export function formatPresetSummary(preset: MergePresetConfig): string {
   const parts = [modePart];
   if (preset.mode === "nearest") {
     parts.push(`Join lines: ${preset.joinLines ? "On" : "Off"}`);
+    if (preset.matchOverlap) parts.push("Overlap: On");
   }
   parts.push(`Merged: ${colorLabel(preset.mergeColor)}`);
   if (preset.baseColor !== "none") {

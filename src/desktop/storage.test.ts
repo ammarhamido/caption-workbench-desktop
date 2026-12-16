@@ -23,6 +23,7 @@ describe("desktop presets", () => {
       id: "custom-1",
       name: "AR + RU Crisp",
       joinLines: true,
+      matchOverlap: true,
       mergeColor: "#ffd166" as const,
       mergeOnTop: true,
     };
@@ -51,11 +52,12 @@ describe("desktop presets", () => {
       mode: "nearest",
       thresholdMs: 1000,
       joinLines: true,
+      matchOverlap: true,
       baseColor: "none",
       mergeColor: "#ffd166",
       mergeOnTop: true,
     });
     expect(colorLabel("#ffd166")).toBe("#FFD166");
-    expect(formatPresetSummary(active)).toBe("Nearest (1000 ms) • Join lines: On • Merged: #FFD166 • Top");
+    expect(formatPresetSummary(active)).toBe("Nearest (1000 ms) • Join lines: On • Overlap: On • Merged: #FFD166 • Top");
   });
 });

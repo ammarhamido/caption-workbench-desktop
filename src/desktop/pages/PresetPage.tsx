@@ -217,6 +217,13 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
             >
               Join each subtitle's lines first
             </OptionCheckbox>
+            <OptionCheckbox
+              name="matchOverlap"
+              checked={savedActive.matchOverlap}
+              onChange={(matchOverlap) => commitPresetPatch({ matchOverlap })}
+            >
+              Match overlapping cues (Overlap) — combine split secondary lines falling inside the base cue
+            </OptionCheckbox>
           </div>
         ) : null}
 
@@ -275,6 +282,7 @@ export function PresetPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => v
           mode: savedActive.mode,
           thresholdMs: resolvedThreshold,
           joinLines: savedActive.joinLines,
+          matchOverlap: savedActive.matchOverlap,
           baseColor: savedActive.baseColor,
           mergeColor: savedActive.mergeColor,
           mergeOnTop: savedActive.mergeOnTop,

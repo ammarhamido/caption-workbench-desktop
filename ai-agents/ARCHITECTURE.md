@@ -56,7 +56,7 @@ All subtitle operations are pure functions operating on `Uint8Array` / `string`:
   - `mergePreset(base, other, options)`:
     1. Converts both files to UTF-8 SRT (`keepTop: true`).
     2. Deduplicates output filenames if both share the same stem.
-    3. Merges using configurable `PresetOptions` (`mode`: `"nearest" | "simple"`, `thresholdMs`, `joinLines`, `baseColor`, `mergeColor`, `mergeOnTop` — supporting all 7 `PALETTE` colours plus `#RGB`/`#RRGGBB` custom hex via `normalizeHexColor`).
+    3. Merges using configurable `PresetOptions` (`mode`: `"nearest" | "simple"`, `thresholdMs`, `joinLines`, `matchOverlap`, `baseColor`, `mergeColor`, `mergeOnTop` — supporting all 7 `PALETTE` colours plus `#RGB`/`#RRGGBB` custom hex via `normalizeHexColor`, wrapping each line individually in `<font color="...">` tags, and combining split overlapping cues when `matchOverlap` is enabled).
     4. Returns `folderName: "srt-<base-stem>"`, `baseSrt`, `mergeSrt`, `merged`.
 
 ---

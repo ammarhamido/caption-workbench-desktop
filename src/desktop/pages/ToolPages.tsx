@@ -139,6 +139,7 @@ export function MergePage({ onNavigate }: { onNavigate: (to: DesktopRoute) => vo
   const [mode, setMode] = useState<Mode>("simple");
   const [threshold, setThreshold] = useState("1000");
   const [joinLines, setJoinLines] = useState(false);
+  const [matchOverlap, setMatchOverlap] = useState(false);
   const [videoLength, setVideoLength] = useState("");
   const [baseColor, setBaseColor] = useState<SubtitleColor>("none");
   const [mergeColor, setMergeColor] = useState<SubtitleColor>("none");
@@ -147,7 +148,7 @@ export function MergePage({ onNavigate }: { onNavigate: (to: DesktopRoute) => vo
   const common = { baseColor, mergeColor, mergeOnTop };
   const options =
     mode === "nearest"
-      ? { mode, thresholdMs: Number(threshold), joinLines, ...common }
+      ? { mode, thresholdMs: Number(threshold), joinLines, matchOverlap, ...common }
       : mode === "glue"
         ? { mode, videoLength: videoLength.trim(), ...common }
         : { mode, ...common };
@@ -185,6 +186,9 @@ export function MergePage({ onNavigate }: { onNavigate: (to: DesktopRoute) => vo
               </Field>
               <OptionCheckbox name="joinLines" checked={joinLines} onChange={setJoinLines}>
                 Join each subtitle's lines first
+              </OptionCheckbox>
+              <OptionCheckbox name="matchOverlap" checked={matchOverlap} onChange={setMatchOverlap}>
+                Match overlapping cues (Overlap)
               </OptionCheckbox>
             </>
           ) : null}

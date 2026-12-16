@@ -268,7 +268,7 @@ export type MergeOptions = {
   mergeOnTop: boolean;
 } & (
   | { mode: "simple" }
-  | { mode: "nearest"; thresholdMs: number; joinLines: boolean }
+  | { mode: "nearest"; thresholdMs: number; joinLines: boolean; matchOverlap?: boolean }
   | { mode: "glue"; videoLength: string }
 );
 
@@ -280,6 +280,46 @@ function paint(text: string, color: SubtitleColor): string {
     .split("\n")
     .map((line) => (line.trim() ? `<font color="${hex}">${line}</font>` : line))
     .join("\n");
+}
+
+function findNearestOrOverlapBaseIndex(
+  baseCues: Cue[],
+  cue: Cue,
+  thresholdMs: number,
+  matchOverlap: boolean,
+): number {
+  let best = -1;
+  let bestGap = Infinity;
+  for (let i = 0; i < baseCues.length; i++) {
+    const gap = Math.abs(baseCues[i]!.start - cue.start);
+    if (gap < bestGap) {
+      best = i;
+      bestGap = gap;
+    }
+  }
+  if (best >= 0 && bestGap <= thresholdMs) {
+    return best;
+  }
+  if (!matchOverlap) {
+    return -1;
+  }
+
+  let bestOverlapIdx = -1;
+  let bestOverlapMs = 0;
+  const mergeDur = Math.max(1, cue.end - cue.start);
+  for (let i = 0; i < baseCues.length; i++) {
+    const base = baseCues[i]!;
+    const overlapMs = Math.min(base.end, cue.end) - Math.max(base.start, cue.start);
+    if (overlapMs > bestOverlapMs) {
+      bestOverlapMs = overlapMs;
+      bestOverlapIdx = i;
+    }
+  }
+  // Require meaningful time overlap so adjacent boundary touches do not merge accidentally.
+  if (bestOverlapIdx >= 0 && bestOverlapMs >= 150 && (bestOverlapMs >= 250 || bestOverlapMs / mergeDur >= 0.25)) {
+    return bestOverlapIdx;
+  }
+  return -1;
 }
 
 export function merge(
@@ -299,32 +339,61 @@ export function merge(
     if (length === null) throw new SubtitleError("Enter the first part's length like 00:45:00.");
     mergeCues = mergeCues.map((cue) => ({ ...cue, start: cue.start + length, end: cue.end + length }));
   }
+
   const painted = (cue: Cue, color: SubtitleColor): Cue => ({ ...cue, text: paint(cue.text, color) });
+
+  if (options.mode === "nearest") {
+    const matchOverlap = options.matchOverlap ?? false;
+    const matchedSegments: string[][] = Array.from({ length: baseCues.length }, () => []);
+    const standalone: Cue[] = [];
+
+    for (const cue of mergeCues) {
+      const targetIdx = findNearestOrOverlapBaseIndex(baseCues, cue, options.thresholdMs, matchOverlap);
+      if (targetIdx >= 0) {
+        matchedSegments[targetIdx]!.push(cue.text);
+      } else {
+        const own = painted(cue, options.mergeColor);
+        if (options.mergeOnTop) own.top = true;
+        standalone.push(own);
+      }
+    }
+
+    const result: Cue[] = [];
+    for (let i = 0; i < baseCues.length; i++) {
+      const basePainted = painted(baseCues[i]!, options.baseColor);
+      const parts = matchedSegments[i]!;
+      if (parts.length === 0) {
+        result.push(basePainted);
+        continue;
+      }
+      const joinedSegment = parts.join(options.joinLines ? " " : "\n");
+      const paintedMerged = paint(joinedSegment, options.mergeColor);
+      if (options.mergeOnTop) {
+        result.push(basePainted);
+        result.push({
+          start: basePainted.start,
+          end: basePainted.end,
+          text: paintedMerged,
+          top: true,
+        });
+      } else {
+        result.push({
+          ...basePainted,
+          text: `${basePainted.text}\n${paintedMerged}`,
+        });
+      }
+    }
+    result.push(...standalone);
+    return {
+      name: `${baseName(base.name)}.merged.srt`,
+      text: writeSrt(tidy(result), { keepTop: true }),
+    };
+  }
+
   const result: Cue[] = baseCues.map((cue) => painted(cue, options.baseColor));
   for (const cue of mergeCues) {
     const own = painted(cue, options.mergeColor);
     if (options.mergeOnTop) own.top = true;
-    if (options.mode === "nearest") {
-      let best = -1;
-      let bestGap = Infinity;
-      result.forEach((candidate, i) => {
-        if (candidate.top && options.mergeOnTop) return;
-        const gap = Math.abs(candidate.start - cue.start);
-        if (gap < bestGap && i < baseCues.length) {
-          best = i;
-          bestGap = gap;
-        }
-      });
-      if (best >= 0 && bestGap <= options.thresholdMs) {
-        const target = result[best]!;
-        if (options.mergeOnTop) {
-          result.push({ ...own, start: target.start, end: target.end });
-        } else {
-          target.text = `${target.text}\n${own.text}`;
-        }
-        continue;
-      }
-    }
     result.push(own);
   }
   return {
@@ -339,6 +408,7 @@ export interface PresetOptions {
   mode?: "nearest" | "simple";
   thresholdMs?: number;
   joinLines?: boolean;
+  matchOverlap?: boolean;
   baseColor?: SubtitleColor;
   mergeColor?: SubtitleColor;
   mergeOnTop?: boolean;
@@ -377,6 +447,7 @@ export function mergePreset(
           mode: "nearest",
           thresholdMs: options.thresholdMs ?? 1000,
           joinLines: options.joinLines ?? false,
+          matchOverlap: options.matchOverlap ?? false,
           baseColor,
           mergeColor,
           mergeOnTop,

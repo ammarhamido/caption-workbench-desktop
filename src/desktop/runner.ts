@@ -250,6 +250,7 @@ async function runDesktopPreset(
   const mode = options.mode === "simple" ? "simple" : "nearest";
   const thresholdMs = options.thresholdMs ?? 1000;
   const joinLines = options.joinLines ?? false;
+  const matchOverlap = options.matchOverlap ?? false;
   const baseColor = options.baseColor ?? "none";
   const mergeColor = options.mergeColor ?? "yellow";
   const mergeOnTop = options.mergeOnTop ?? false;
@@ -272,7 +273,7 @@ async function runDesktopPreset(
       mergeOut,
       mode === "simple"
         ? { mode: "simple", baseColor, mergeColor, mergeOnTop }
-        : { mode: "nearest", thresholdMs, joinLines, baseColor, mergeColor, mergeOnTop },
+        : { mode: "nearest", thresholdMs, joinLines, matchOverlap, baseColor, mergeColor, mergeOnTop },
     );
 
     const folderTextOutputs = [mergedOut, ...uniqueSrtOutputs];
@@ -298,7 +299,7 @@ async function runDesktopPreset(
     {
       ...(options.presetName ? { presetName: options.presetName } : {}),
       mode,
-      ...(mode === "nearest" ? { thresholdMs, joinLines } : {}),
+      ...(mode === "nearest" ? { thresholdMs, joinLines, matchOverlap } : {}),
       baseColor,
       mergeColor,
       mergeOnTop,
