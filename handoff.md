@@ -21,6 +21,7 @@
 ### Recent Git History (`main` in `/Users/ammar/caption-workbench-desktop`)
 
 ```text
+ee09bc3 Sync all Markdown documentation with v0.2.5 architecture and presets
 2c63528 Sync handoff.md and ROADMAP_AND_TODO.md with v0.2.5
 ae380f1 Add Match overlapping cues (Overlap) option to Preset and Merge (v0.2.5)
 b046e67 Wrap multi-line subtitle colours per line and auto-save Preset edits (v0.2.4)
@@ -145,7 +146,7 @@ pnpm tauri build --target aarch64-apple-darwin  # Apple Silicon .app + .dmg
   - `macos-arm64` on `macos-latest` (`--target aarch64-apple-darwin`) -> `*_aarch64.dmg`
   - `macos-x64` on `macos-latest` (`--target x86_64-apple-darwin`) -> `*_x64.dmg`
 - Runs `pnpm install --frozen-lockfile`, `pnpm test && pnpm types:check`, `cargo test --manifest-path src-tauri/Cargo.toml`, `tauri-apps/tauri-action@v0` (Draft Release `v__VERSION__`), and `actions/upload-artifact@v4`.
-- **Important Git Setup Note:** `/Users/ammar/caption-workbench-desktop` currently has **no `origin` remote**. Before tagging/building on GitHub, create a dedicated repository (e.g., `ammarhamido/caption-workbench-desktop`) and add `origin` (`git remote add origin ...` or `gh repo create`) so releases stay isolated from the web repo (`ammarhamido/caption-workbench`).
+- **GitHub Remote (`origin`):** `https://github.com/ammarhamido/caption-workbench-desktop` (isolated from the web repository `ammarhamido/caption-workbench`; push `v*` tags to trigger multi-OS `.exe`/`.msi` and `.dmg` builds).
 
 ---
 
