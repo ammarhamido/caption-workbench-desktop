@@ -39,9 +39,13 @@ Use this backlog when the user asks to expand Caption Workbench.
 
 ---
 
-## Priority 3: Custom Presets & Batch Workflows
-- [ ] **Dynamic Preset Builder:**
-  - Store user-created presets in `$APPDATA/presets.json` (pipeline of steps: `encoding -> clean -> shift -> convert -> merge`, customizable colors, top/bottom placement, output folder template).
+- [x] **Customizable Merge Presets + Custom Hex & Fetch Sync Integration (`PresetPage`, `ColorField`, `FetchPage`, `storage.ts`):**
+  - Users can create, edit, save, rename, reset, and delete merge presets (`mode`: Nearest/Simple, `thresholdMs`, `joinLines`, `baseColor`, `mergeColor` with 7 `PALETTE` presets + `Custom Hex…`, and `mergeOnTop`).
+  - `FetchPage.tsx` (`Download & Run Preset` and `Merge & Open in 4K Sync`) reads and applies the active preset reactively via `useDesktopSettings()`.
+
+---
+
+## Priority 3: Batch Workflows & Extra Presets
 - [ ] **Drag-and-Drop Support Directly in `SyncPage.tsx`:**
   - Drop a video file and subtitle file directly onto the `4K Video Sync` workspace (note: web `File` objects lack filesystem paths in `dragDropEnabled: false`, so either keep native picker for large 4K videos or use Tauri's `onDragDropEvent` if dropping paths from Finder/Explorer).
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseSubtitles } from "./parse";
-import { clean, convert, merge, mergePreset, shift } from "./tools";
+import { clean, convert, merge, mergePreset, normalizeHexColor, resolveColorHex, shift } from "./tools";
 import { decode, detectEncoding } from "./encoding";
 
 const SRT = `1
@@ -139,6 +139,29 @@ describe("mergePreset", () => {
     expect(out.baseSrt.text).toContain("00:00:01,000 --> 00:00:03,000\nGood morning.");
     expect(out.merged.text).toContain('Good morning.\n<font color="#ffff00">صباح الخير.</font>');
     expect(out.merged.text).not.toContain("{\\an8}");
+  });
+
+  it("supports joinLines, custom hex colours, and top placement", () => {
+    const multiBase = "1\n00:00:01,000 --> 00:00:03,000\nFirst line\nSecond line\n";
+    const multiOther = "1\n00:00:01,100 --> 00:00:03,000\nالسطر الأول\nالسطر الثاني\n";
+    const out = mergePreset(
+      { name: "movie.en.srt", text: multiBase },
+      { name: "movie.ar.srt", text: multiOther },
+      {
+        mode: "nearest",
+        thresholdMs: 800,
+        joinLines: true,
+        baseColor: "white",
+        mergeColor: "#FFD166",
+        mergeOnTop: true,
+      },
+    );
+    expect(out.merged.text).toContain('<font color="#ffffff">First line Second line</font>');
+    expect(out.merged.text).toContain('{\\an8}<font color="#ffd166">السطر الأول السطر الثاني</font>');
+    expect(normalizeHexColor("#f0a")).toBe("#ff00aa");
+    expect(normalizeHexColor("not-a-color")).toBeNull();
+    expect(resolveColorHex("yellow")).toBe("#ffff00");
+    expect(resolveColorHex("none")).toBeNull();
   });
 });
 

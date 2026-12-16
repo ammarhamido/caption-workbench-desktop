@@ -8,14 +8,14 @@
 ## 1. Project Identity & Current State
 
 - **Repository Path:** `/Users/ammar/caption-workbench-desktop`
-- **Git Branch & Head:** `main` at `782d370` (git remote `origin` intentionally removed; create/attach a dedicated desktop remote before pushing tags)
+- **Git Branch & Head:** `main` (`0.2.3` — customizable Merge Presets + Custom Hex + Fetch preset binding)
 - **App Name / Identifier:** `Caption Workbench` / `com.ammarhamido.captionworkbench`
-- **Current Version:** `0.2.2` (aligned across `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`)
+- **Current Version:** `0.2.3` (aligned across `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`)
 - **Targets Supported:**
   - **macOS:** Apple Silicon (`aarch64-apple-darwin`) and Intel (`x86_64-apple-darwin`) `.app` / `.dmg`
   - **Windows:** 64-bit (`x86_64-pc-windows-msvc`) `.exe` (NSIS) / `.msi`
   - **Linux:** Native Tauri bundles (`.AppImage` / `.deb`)
-- **Local macOS Installed App:** `/Applications/Caption Workbench.app` (`CFBundleShortVersionString`: `0.2.2`, built from commit `93083f2` — equivalent code/UI to `782d370`, which only updated `ai-agents/OS_BUILD_AND_SETUP.md`)
+- **Local macOS Installed App:** `/Applications/Caption Workbench.app` (`CFBundleShortVersionString`: `0.2.3`)
 - **GitHub Releases History Note:** Earlier tags `v0.2.0` (`8aa256f`), `v0.2.1` (`08aa9f1`), and `v0.2.2` (`93083f2`) were built via GitHub Actions on the original repo's `desktop-tauri` branch before splitting into this standalone directory.
 
 ### Recent Git History (`main` in `/Users/ammar/caption-workbench-desktop`)
@@ -37,18 +37,19 @@ c2046a5 Use transparent anti-aliased PNG app icon without white corners
 
 ## 2. Exact Implemented Features (User Workflows)
 
-### A. UTF-8 + Nearest Merge Preset (`src/desktop/pages/PresetPage.tsx`, `src/desktop/runner.ts`)
+### A. Customizable UTF-8 + Merge Presets & Custom Hex (`src/desktop/pages/PresetPage.tsx`, `src/desktop/components/ColorField.tsx`, `src/desktop/runner.ts`)
 - Accepts **Base file**, **File to merge**, plus optional **Extra subtitle files** (e.g., Russian/Ukrainian tracks).
 - Auto-detects encodings in `src/server/subtitles/encoding.ts` (`UTF-8`, `UTF-16`, `Windows-1256` Arabic, `Windows-1251` Russian/Ukrainian Cyrillic, `Windows-1252`, ISO-8859-1/2/5/15).
-- Converts all inputs to UTF-8 SRT (`keepTop: true`), deduplicates colliding output filenames, and merges Base + Merge via `merge(..., { mode: "nearest", thresholdMs, joinLines, baseColor: "none", mergeColor: "yellow", mergeOnTop: false })`.
+- Persists named presets (`presets` + `activePresetId` in `settings.json` via `storage.ts`, reactive across tabs via `useDesktopSettings()`), allowing users to create (`+ New Preset`), edit, save, reset the default, or delete custom presets.
+- Editable rules per preset: `name`, `mode` (`nearest` / `simple`), `thresholdMs`, **`joinLines`** (`Join each subtitle's lines first`), `baseColor` & `mergeColor` (`7` `PALETTE` colors + **`Custom Hex…`** picker/`#RRGGBB` validated via `normalizeHexColor`), and `mergeOnTop`.
 - Saves outputs + archive (`srt-<base>.zip`), and when `settings.autoSaveDir` is set, writes all SRT outputs into `<autoSaveDir>/srt-<base-name>/`.
 
 ### B. Automatic Subtitle Downloader (`FetchPage.tsx`, `fingerprint.rs`, `providers.rs`, `languages.ts`)
 - **Video Fingerprinting (`fingerprint_video`):** Computes the OpenSubtitles 64-bit `moviehash` (byte size + first 64 KB + tail 64 KB — sub-millisecond regardless of file size/codec) and parses movie/episode metadata (title, year, season/episode, resolution, source, codec, release group).
 - **Parallel Multi-Provider Search (`search_subtitles`, `test_provider_key`):** Queries **OpenSubtitles** (REST API + optional JWT login), **SubDL**, and **SubSource** concurrently with optional **TMDB** ID resolution (`tmdb_token`), 300s in-memory search caching (`CACHE_TTL`), smart candidate scoring (`hashMatch`, release group, source, resolution, codec, non-HI), and configurable auto-fetch languages (`SUPPORTED_LANGUAGES`: `en`, `ar`, `ru`, `uk`, `fr`, `de`, `es`, `tr`).
-- **Download & One-Click Handoff (`download_subtitle`):** Extracts `.zip` payloads in-memory with `fflate`, selects the best matching subtitle inside multi-file archives, normalizes extensions cleanly to `.srt` via `ensureSubtitleFilename()`, and runs either:
-  - **Download & Run Preset** -> runs `runDesktopTool("preset", ...)` and auto-saves into `<autoSaveDir>/srt-<name>/`
-  - **Merge & Open in 4K Sync** -> produces UTF-8 merged SRT and sends `SyncHandoff` (`videoPath`, `subtitleName`, `subtitleBytes`) to `SyncPage`.
+- **Download & One-Click Handoff (`download_subtitle`):** Extracts `.zip` payloads in-memory with `fflate`, selects the best matching subtitle inside multi-file archives, normalizing extensions cleanly to `.srt` via `ensureSubtitleFilename()`, reads the active preset via `getActivePreset(currentSettings)`, shows a preset selector + live option summary, and runs either:
+  - **Download & Run Preset** -> runs `runDesktopTool("preset", ..., { presetName, ...presetToMergeOptions(activePreset) })` and auto-saves into `<autoSaveDir>/srt-<name>/`
+  - **Merge & Open in 4K Sync** -> runs `mergePreset(..., presetToMergeOptions(activePreset))` and sends `SyncHandoff` (`videoPath`, `subtitleName`, `subtitleBytes`) to `SyncPage`.
 - Note: **Fetch** always hashes the original video file on disk and never invokes `ffmpeg` or modifies the video.
 
 ### C. 4K Video Sync (`Sync & 4K`) & Batch Shift (`SyncPage.tsx`, `video_server.rs`, `lib.rs`)
@@ -162,14 +163,14 @@ pnpm tauri build --target aarch64-apple-darwin  # Apple Silicon .app + .dmg
 
 ---
 
-## 6. Verified Check Results (Observed on `2026-12-16` at Commit `782d370`)
+## 6. Verified Check Results (Observed on `2026-12-16` for `v0.2.3`)
 
 All commands below were executed directly in `/Users/ammar/caption-workbench-desktop`:
 
 | Check Command | Result | Details Observed |
 | --- | --- | --- |
-| `git status -s` | Clean | Working tree clean at `782d370` (`main`) |
-| `pnpm test` (`vitest run`) | **Passed** | `1` test file (`src/server/subtitles/subtitles.test.ts`), **26 / 26** tests passed |
+| `pnpm test` (`vitest run`) | **Passed** | `2` test files (`src/server/subtitles/subtitles.test.ts` 27 tests, `src/desktop/storage.test.ts` 1 test), **28 / 28** tests passed |
 | `pnpm types:check` (`tsc --noEmit`) | **Passed** | Exit code `0` (strict TypeScript, zero Cloudflare types dependency) |
-| `pnpm build:desktop` | **Passed** | `2035` modules transformed; `dist-desktop/assets/index-JChq_pk9.css` = **76.23 kB** (`74K`), JS = `588.79 kB` |
-| `cargo test --manifest-path src-tauri/Cargo.toml` | **Passed** | **9 / 9** Rust unit tests passed (`fingerprint`, `providers`, `video_server`, `ActiveVideoJobs`, `is_temp_cache_file`, `sanitize_fs_component`), `0` failed |
+| `pnpm build:desktop` | **Passed** | `2036` modules transformed; `dist-desktop/assets/index-DzYFOmG-.css` = **76.38 kB** (`75K`) |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | **Passed** | **9 / 9** Rust unit tests passed, `0` failed |
+| `pnpm tauri build --target aarch64-apple-darwin` | **Passed** | Built and installed `/Applications/Caption Workbench.app` (`0.2.3`) |

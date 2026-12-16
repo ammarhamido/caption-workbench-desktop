@@ -12,6 +12,7 @@ import {
   type CleanOptions,
   type ConvertOptions,
   type MergeOptions,
+  type PresetOptions,
   type ShiftOptions,
 } from "@/server/subtitles/tools";
 import {
@@ -212,9 +213,13 @@ async function runDesktopMerge(filesMap: Record<string, File[]>, options: MergeO
   return finishJob("merge", options as unknown as Record<string, unknown>, inputs, outputs, null);
 }
 
+interface RunnerPresetOptions extends PresetOptions {
+  presetName?: string;
+}
+
 async function runDesktopPreset(
   filesMap: Record<string, File[]>,
-  options: { thresholdMs?: number; joinLines?: boolean },
+  options: RunnerPresetOptions,
 ): Promise<string> {
   const base = filesMap.base?.[0];
   const other = filesMap.merge?.[0];
@@ -242,8 +247,12 @@ async function runDesktopPreset(
     }
   });
 
+  const mode = options.mode === "simple" ? "simple" : "nearest";
   const thresholdMs = options.thresholdMs ?? 1000;
   const joinLines = options.joinLines ?? false;
+  const baseColor = options.baseColor ?? "none";
+  const mergeColor = options.mergeColor ?? "yellow";
+  const mergeOnTop = options.mergeOnTop ?? false;
   const folderName = presetFolderName(uploads[0]!.name);
   const outputs: SavedOutput[] = [];
   let autoSavedPath: string | null = null;
@@ -258,14 +267,13 @@ async function runDesktopPreset(
     const baseOut = uniqueSrtOutputs[0]!;
     const mergeOut = uniqueSrtOutputs[1]!;
 
-    const mergedOut = merge(baseOut, mergeOut, {
-      mode: "nearest",
-      thresholdMs,
-      joinLines,
-      baseColor: "none",
-      mergeColor: "yellow",
-      mergeOnTop: false,
-    });
+    const mergedOut = merge(
+      baseOut,
+      mergeOut,
+      mode === "simple"
+        ? { mode: "simple", baseColor, mergeColor, mergeOnTop }
+        : { mode: "nearest", thresholdMs, joinLines, baseColor, mergeColor, mergeOnTop },
+    );
 
     const folderTextOutputs = [mergedOut, ...uniqueSrtOutputs];
     const zipEntries: Record<string, Uint8Array> = {};
@@ -288,12 +296,12 @@ async function runDesktopPreset(
   return finishJob(
     "preset",
     {
-      mode: "nearest",
-      thresholdMs,
-      joinLines,
-      baseColor: "none",
-      mergeColor: "yellow",
-      mergeOnTop: false,
+      ...(options.presetName ? { presetName: options.presetName } : {}),
+      mode,
+      ...(mode === "nearest" ? { thresholdMs, joinLines } : {}),
+      baseColor,
+      mergeColor,
+      mergeOnTop,
       folderName,
     },
     inputs,

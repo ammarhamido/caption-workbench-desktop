@@ -3,6 +3,8 @@ import { ChoiceSelect, Field, OptionCheckbox } from "@/client/components/Fields"
 import { FileDrop } from "@/client/components/FileDrop";
 import { PageHeader } from "@/client/components/PageHeader";
 import { Input } from "@/client/components/ui/input";
+import { type SubtitleColor } from "@/server/subtitles/tools";
+import { ColorField } from "../components/ColorField";
 import { DesktopBackLink, DesktopPage as Page, type DesktopRoute } from "../components/DesktopShell";
 import { checkDesktopBatch, DesktopToolForm, OptionsCard } from "../components/DesktopToolForm";
 
@@ -118,22 +120,11 @@ export function CleanPage({ onNavigate }: { onNavigate: (to: DesktopRoute) => vo
 }
 
 type Mode = "simple" | "nearest" | "glue";
-type Color = "none" | "white" | "yellow" | "cyan" | "green" | "pink" | "orange";
 
 const MODES = [
   { value: "simple", label: "Simple" },
   { value: "nearest", label: "Nearest cue" },
   { value: "glue", label: "Glue end to end" },
-] as const;
-
-const COLORS = [
-  { value: "none", label: "Unchanged" },
-  { value: "white", label: "White" },
-  { value: "yellow", label: "Yellow" },
-  { value: "cyan", label: "Cyan" },
-  { value: "green", label: "Green" },
-  { value: "pink", label: "Pink" },
-  { value: "orange", label: "Orange" },
 ] as const;
 
 const MODE_HINTS: Record<Mode, string> = {
@@ -149,8 +140,8 @@ export function MergePage({ onNavigate }: { onNavigate: (to: DesktopRoute) => vo
   const [threshold, setThreshold] = useState("1000");
   const [joinLines, setJoinLines] = useState(false);
   const [videoLength, setVideoLength] = useState("");
-  const [baseColor, setBaseColor] = useState<Color>("none");
-  const [mergeColor, setMergeColor] = useState<Color>("none");
+  const [baseColor, setBaseColor] = useState<SubtitleColor>("none");
+  const [mergeColor, setMergeColor] = useState<SubtitleColor>("none");
   const [mergeOnTop, setMergeOnTop] = useState(false);
 
   const common = { baseColor, mergeColor, mergeOnTop };
@@ -205,8 +196,8 @@ export function MergePage({ onNavigate }: { onNavigate: (to: DesktopRoute) => vo
         </OptionsCard>
         <OptionsCard title="Look">
           <div className="grid gap-4 sm:grid-cols-2">
-            <ChoiceSelect label="Base text colour" value={baseColor} onChange={setBaseColor} items={COLORS} testId="base-color" />
-            <ChoiceSelect label="Merged text colour" value={mergeColor} onChange={setMergeColor} items={COLORS} testId="merge-color" />
+            <ColorField label="Base text colour" value={baseColor} onChange={setBaseColor} testId="base-color" defaultCustomHex="#ffffff" />
+            <ColorField label="Merged text colour" value={mergeColor} onChange={setMergeColor} testId="merge-color" defaultCustomHex="#ffff00" />
           </div>
           <OptionCheckbox name="mergeOnTop" checked={mergeOnTop} onChange={setMergeOnTop}>
             Show the merged text at the top of the screen

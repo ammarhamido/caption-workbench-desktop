@@ -18,7 +18,16 @@ import { DesktopBackLink, DesktopPage as Page, type DesktopRoute } from "../comp
 import { OptionsCard } from "../components/DesktopToolForm";
 import { SUPPORTED_LANGUAGES, languageLabel, type SubtitleLanguageCode } from "../languages";
 import { runDesktopTool } from "../runner";
-import { getDesktopJob, getSettings, saveSettings } from "../storage";
+import {
+  colorLabel,
+  formatPresetSummary,
+  getActivePreset,
+  getDesktopJob,
+  getSettings,
+  presetToMergeOptions,
+  saveSettings,
+  useDesktopSettings,
+} from "../storage";
 
 export interface SyncHandoff {
   videoPath: string | null;
@@ -168,7 +177,8 @@ export function FetchPage({
   onNavigate: (to: DesktopRoute) => void;
   onOpenInSync: (handoff: SyncHandoff) => void;
 }) {
-  const currentSettings = getSettings();
+  const currentSettings = useDesktopSettings();
+  const activePreset = getActivePreset(currentSettings);
   const anyProviderConfigured = Boolean(
     currentSettings.providers.opensubtitlesApiKey.trim() ||
       currentSettings.providers.subdlApiKey.trim() ||
@@ -381,7 +391,10 @@ export function FetchPage({
       const jobId = await runDesktopTool(
         "preset",
         { base: [baseFile], merge: [mergeFile], extras: extraFiles },
-        { thresholdMs: 1000, joinLines: false },
+        {
+          presetName: activePreset.name,
+          ...presetToMergeOptions(activePreset),
+        },
       );
       const savedJob = getDesktopJob(jobId);
       if (savedJob?.status === "failed") {
@@ -390,7 +403,7 @@ export function FetchPage({
         toast.success(
           extraFiles.length > 0
             ? `Downloaded ${downloaded.length} languages, converted to UTF-8, and merged into srt- folder.`
-            : "Downloaded, converted to UTF-8, and merged with Yellow preset.",
+            : `Downloaded, converted to UTF-8, and merged with "${activePreset.name}".`,
         );
       }
       onNavigate(`/jobs/${jobId}`);
@@ -419,6 +432,7 @@ export function FetchPage({
         const merged = mergePreset(
           { name: `${videoStem}.${baseExt}`, text: baseText },
           { name: `${videoStem}.${mergeLang}.${mergeExt}`, text: mergeText },
+          presetToMergeOptions(activePreset),
         );
         onOpenInSync({
           videoPath,
@@ -455,7 +469,7 @@ export function FetchPage({
     }
   }
 
-  const settings = getSettings();
+  const presetItems = currentSettings.presets.map((p) => ({ value: p.id, label: p.name }));
   const activeLanguageItems = activeLanguages.map((code) => ({
     value: code,
     label: languageLabel(code),
@@ -466,7 +480,7 @@ export function FetchPage({
       <PageHeader
         backLink={<DesktopBackLink to="/" label="Tools" onNavigate={onNavigate} />}
         title="Fetch Subtitles"
-        description="Search OpenSubtitles (MovieHash), SubDL, and SubSource across your chosen languages, then run your Yellow merge preset or preview in 4K Sync."
+        description="Search OpenSubtitles (MovieHash), SubDL, and SubSource across your chosen languages, then run your active merge preset or preview in 4K Sync."
       />
 
       {!anyProviderConfigured ? (
@@ -607,14 +621,18 @@ export function FetchPage({
             <CardContent className="space-y-4 pt-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <ChoiceSelect
-                  label="Base language (unchanged)"
+                  label={
+                    activePreset.baseColor === "none"
+                      ? "Base language (unchanged)"
+                      : `Base language (${colorLabel(activePreset.baseColor)})`
+                  }
                   value={baseLang}
                   onChange={setBaseLang}
                   items={activeLanguageItems}
                   testId="fetch-base-lang"
                 />
                 <ChoiceSelect
-                  label="Merged language (Yellow, bottom)"
+                  label={`Merged language (${colorLabel(activePreset.mergeColor)}, ${activePreset.mergeOnTop ? "top" : "bottom"})`}
                   value={mergeLang}
                   onChange={setMergeLang}
                   items={activeLanguageItems}
@@ -622,11 +640,27 @@ export function FetchPage({
                 />
               </div>
 
+              <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border pt-4">
+                <div className="flex flex-wrap items-end gap-3">
+                  <ChoiceSelect
+                    label="Merge preset"
+                    value={activePreset.id}
+                    onChange={(nextId) => void saveSettings({ ...currentSettings, activePresetId: nextId })}
+                    items={presetItems}
+                    testId="fetch-preset-select"
+                  />
+                  <Button type="button" size="sm" variant="ghost" onClick={() => onNavigate("/preset")}>
+                    Edit presets…
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">{formatPresetSummary(activePreset)}</p>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <div className="text-sm">
                   <p className="font-medium">
                     {baseCandidate && mergeCandidate
-                      ? `Ready: ${languageLabel(baseLang)} (Base) + ${languageLabel(mergeLang)} (Yellow)${
+                      ? `Ready: ${languageLabel(baseLang)} (Base) + ${languageLabel(mergeLang)} (${colorLabel(activePreset.mergeColor)})${
                           extraCandidates.length > 0
                             ? ` + ${extraCandidates.map((e) => languageLabel(e.lang)).join(", ")} in folder`
                             : ""
@@ -634,8 +668,8 @@ export function FetchPage({
                       : "Select a Base and Merge subtitle below to run the Preset"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {settings.autoSaveDir
-                      ? `Preset converts all selected files to UTF-8 SRT and saves directly to ${settings.autoSaveDir}/srt-<name>/`
+                    {currentSettings.autoSaveDir
+                      ? `Preset converts all selected files to UTF-8 SRT and saves directly to ${currentSettings.autoSaveDir}/srt-<name>/`
                       : "Tip: Set an auto-save folder in Settings for 1-click folder saving."}
                   </p>
                 </div>

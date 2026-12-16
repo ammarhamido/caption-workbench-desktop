@@ -239,10 +239,32 @@ export const PALETTE = {
 } as const;
 
 export type PaletteColor = keyof typeof PALETTE;
+export type SubtitleColor = PaletteColor | `#${string}`;
+
+export function normalizeHexColor(raw: string): `#${string}` | null {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw.trim());
+  if (!match) return null;
+  const hex = match[1]!;
+  const expanded =
+    hex.length === 3
+      ? `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`
+      : hex;
+  return `#${expanded.toLowerCase()}`;
+}
+
+export function resolveColorHex(color: string | undefined | null): `#${string}` | null {
+  if (!color) return null;
+  if (color in PALETTE) return PALETTE[color as PaletteColor];
+  return normalizeHexColor(color);
+}
+
+export function isValidSubtitleColor(raw: string): raw is SubtitleColor {
+  return raw in PALETTE || normalizeHexColor(raw) !== null;
+}
 
 export type MergeOptions = {
-  baseColor: PaletteColor;
-  mergeColor: PaletteColor;
+  baseColor: SubtitleColor;
+  mergeColor: SubtitleColor;
   mergeOnTop: boolean;
 } & (
   | { mode: "simple" }
@@ -250,8 +272,8 @@ export type MergeOptions = {
   | { mode: "glue"; videoLength: string }
 );
 
-function paint(text: string, color: PaletteColor): string {
-  const hex = PALETTE[color];
+function paint(text: string, color: SubtitleColor): string {
+  const hex = resolveColorHex(color);
   return hex ? `<font color="${hex}">${text}</font>` : text;
 }
 
@@ -272,7 +294,7 @@ export function merge(
     if (length === null) throw new SubtitleError("Enter the first part's length like 00:45:00.");
     mergeCues = mergeCues.map((cue) => ({ ...cue, start: cue.start + length, end: cue.end + length }));
   }
-  const painted = (cue: Cue, color: PaletteColor): Cue => ({ ...cue, text: paint(cue.text, color) });
+  const painted = (cue: Cue, color: SubtitleColor): Cue => ({ ...cue, text: paint(cue.text, color) });
   const result: Cue[] = baseCues.map((cue) => painted(cue, options.baseColor));
   for (const cue of mergeCues) {
     const own = painted(cue, options.mergeColor);
@@ -309,8 +331,12 @@ export function merge(
 // ---------- Preset ----------
 
 export interface PresetOptions {
+  mode?: "nearest" | "simple";
   thresholdMs?: number;
   joinLines?: boolean;
+  baseColor?: SubtitleColor;
+  mergeColor?: SubtitleColor;
+  mergeOnTop?: boolean;
 }
 
 export function presetFolderName(baseFileName: string): string {
@@ -334,14 +360,23 @@ export function mergePreset(
     rawMergeSrt.name === baseSrt.name
       ? { ...rawMergeSrt, name: `${baseName(rawMergeSrt.name)} (2).srt` }
       : rawMergeSrt;
-  const merged = merge(baseSrt, mergeSrt, {
-    mode: "nearest",
-    thresholdMs: options.thresholdMs ?? 1000,
-    joinLines: options.joinLines ?? false,
-    baseColor: "none",
-    mergeColor: "yellow",
-    mergeOnTop: false,
-  });
+  const baseColor = options.baseColor ?? "none";
+  const mergeColor = options.mergeColor ?? "yellow";
+  const mergeOnTop = options.mergeOnTop ?? false;
+  const merged = merge(
+    baseSrt,
+    mergeSrt,
+    options.mode === "simple"
+      ? { mode: "simple", baseColor, mergeColor, mergeOnTop }
+      : {
+          mode: "nearest",
+          thresholdMs: options.thresholdMs ?? 1000,
+          joinLines: options.joinLines ?? false,
+          baseColor,
+          mergeColor,
+          mergeOnTop,
+        },
+  );
   return {
     folderName: presetFolderName(base.name),
     baseSrt,

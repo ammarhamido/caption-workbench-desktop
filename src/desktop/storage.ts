@@ -1,9 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
 import { BaseDirectory, exists, mkdir, readFile, readTextFile, remove, writeFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { useSyncExternalStore } from "react";
+import {
+  PALETTE,
+  isValidSubtitleColor,
+  normalizeHexColor,
+  type PresetOptions,
+  type SubtitleColor,
+} from "@/server/subtitles/tools";
 import { isSupportedLanguage, type SubtitleLanguageCode } from "./languages";
 
 export type DesktopTool = "convert" | "shift" | "clean" | "merge" | "encoding" | "preset";
 export type DesktopStatus = "done" | "partial" | "failed";
+
+export interface MergePresetConfig {
+  id: string;
+  name: string;
+  mode: "nearest" | "simple";
+  thresholdMs: number;
+  joinLines: boolean;
+  baseColor: SubtitleColor;
+  mergeColor: SubtitleColor;
+  mergeOnTop: boolean;
+}
 
 export interface ProviderSettings {
   opensubtitlesApiKey: string;
@@ -20,7 +39,24 @@ export interface DesktopSettings {
   fetchLanguages: SubtitleLanguageCode[];
   defaultBaseLanguage: SubtitleLanguageCode;
   defaultMergeLanguage: SubtitleLanguageCode;
+  presets: MergePresetConfig[];
+  activePresetId: string;
   providers: ProviderSettings;
+}
+
+export const DEFAULT_PRESET_ID = "default-utf8-nearest";
+
+export function createDefaultPreset(): MergePresetConfig {
+  return {
+    id: DEFAULT_PRESET_ID,
+    name: "UTF-8 + Nearest Merge",
+    mode: "nearest",
+    thresholdMs: 1000,
+    joinLines: false,
+    baseColor: "none",
+    mergeColor: "yellow",
+    mergeOnTop: false,
+  };
 }
 
 export interface DesktopJobFile {
@@ -68,18 +104,58 @@ const DEFAULT_PROVIDERS: ProviderSettings = {
 
 const DEFAULT_FETCH_LANGUAGES: SubtitleLanguageCode[] = ["en", "ar", "ru", "uk"];
 
-const DEFAULT_SETTINGS: DesktopSettings = {
-  autoSaveDir: null,
-  autoSaveAllTools: true,
-  fetchLanguages: [...DEFAULT_FETCH_LANGUAGES],
-  defaultBaseLanguage: "en",
-  defaultMergeLanguage: "ar",
-  providers: { ...DEFAULT_PROVIDERS },
-};
-
 let settingsCache: DesktopSettings = loadSettingsSync();
 let jobsCache: DesktopJob[] = [];
 let initialized = false;
+const settingsListeners = new Set<() => void>();
+
+function notifySettingsListeners() {
+  for (const listener of settingsListeners) {
+    listener();
+  }
+}
+
+export function subscribeSettings(listener: () => void): () => void {
+  settingsListeners.add(listener);
+  return () => {
+    settingsListeners.delete(listener);
+  };
+}
+
+export function useDesktopSettings(): DesktopSettings {
+  return useSyncExternalStore(subscribeSettings, getSettings, getSettings);
+}
+
+function normalizePresetColor(raw: unknown, fallback: SubtitleColor): SubtitleColor {
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (!isValidSubtitleColor(trimmed)) return fallback;
+  if (trimmed in PALETTE) return trimmed as SubtitleColor;
+  return normalizeHexColor(trimmed) ?? fallback;
+}
+
+function normalizePreset(raw: unknown, index: number): MergePresetConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Partial<MergePresetConfig>;
+  const fallback = createDefaultPreset();
+  const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `preset-${index + 1}`;
+  const name = typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 80) : `Preset ${index + 1}`;
+  const mode = item.mode === "simple" ? "simple" : "nearest";
+  const thresholdMs =
+    typeof item.thresholdMs === "number" && Number.isFinite(item.thresholdMs) && item.thresholdMs >= 0
+      ? Math.round(item.thresholdMs)
+      : fallback.thresholdMs;
+  return {
+    id,
+    name,
+    mode,
+    thresholdMs,
+    joinLines: typeof item.joinLines === "boolean" ? item.joinLines : fallback.joinLines,
+    baseColor: normalizePresetColor(item.baseColor, fallback.baseColor),
+    mergeColor: normalizePresetColor(item.mergeColor, fallback.mergeColor),
+    mergeOnTop: typeof item.mergeOnTop === "boolean" ? item.mergeOnTop : fallback.mergeOnTop,
+  };
+}
 
 function normalizeSettings(parsed: Partial<DesktopSettings>): DesktopSettings {
   const p = (parsed.providers ?? {}) as Partial<ProviderSettings>;
@@ -96,12 +172,29 @@ function normalizeSettings(parsed: Partial<DesktopSettings>): DesktopSettings {
       ? parsed.defaultMergeLanguage
       : "ar";
 
+  const rawPresets = Array.isArray(parsed.presets) ? parsed.presets : [];
+  const dedupedPresets: MergePresetConfig[] = [];
+  const seenIds = new Set<string>();
+  for (const [idx, entry] of rawPresets.entries()) {
+    const normalized = normalizePreset(entry, idx);
+    if (!normalized || seenIds.has(normalized.id)) continue;
+    seenIds.add(normalized.id);
+    dedupedPresets.push(normalized);
+  }
+  const presets = dedupedPresets.length > 0 ? dedupedPresets : [createDefaultPreset()];
+  const activePresetId =
+    typeof parsed.activePresetId === "string" && presets.some((item) => item.id === parsed.activePresetId)
+      ? parsed.activePresetId
+      : presets[0]!.id;
+
   return {
     autoSaveDir: typeof parsed.autoSaveDir === "string" && parsed.autoSaveDir ? parsed.autoSaveDir : null,
     autoSaveAllTools: typeof parsed.autoSaveAllTools === "boolean" ? parsed.autoSaveAllTools : true,
     fetchLanguages,
     defaultBaseLanguage,
     defaultMergeLanguage,
+    presets,
+    activePresetId,
     providers: {
       opensubtitlesApiKey: typeof p.opensubtitlesApiKey === "string" ? p.opensubtitlesApiKey : "",
       opensubtitlesUsername: typeof p.opensubtitlesUsername === "string" ? p.opensubtitlesUsername : "",
@@ -113,13 +206,49 @@ function normalizeSettings(parsed: Partial<DesktopSettings>): DesktopSettings {
   };
 }
 
+export function getActivePreset(settings: DesktopSettings = settingsCache, preferredId?: string | null): MergePresetConfig {
+  const id = preferredId ?? settings.activePresetId;
+  return settings.presets.find((item) => item.id === id) ?? settings.presets[0] ?? createDefaultPreset();
+}
+
+export function presetToMergeOptions(preset: MergePresetConfig): PresetOptions {
+  return {
+    mode: preset.mode,
+    thresholdMs: preset.thresholdMs,
+    joinLines: preset.joinLines,
+    baseColor: preset.baseColor,
+    mergeColor: preset.mergeColor,
+    mergeOnTop: preset.mergeOnTop,
+  };
+}
+
+export function colorLabel(color: SubtitleColor): string {
+  if (color === "none") return "Unchanged";
+  if (color in PALETTE) return color[0]!.toUpperCase() + color.slice(1);
+  return color.toUpperCase();
+}
+
+export function formatPresetSummary(preset: MergePresetConfig): string {
+  const modePart = preset.mode === "simple" ? "Simple merge" : `Nearest (${preset.thresholdMs} ms)`;
+  const parts = [modePart];
+  if (preset.mode === "nearest") {
+    parts.push(`Join lines: ${preset.joinLines ? "On" : "Off"}`);
+  }
+  parts.push(`Merged: ${colorLabel(preset.mergeColor)}`);
+  if (preset.baseColor !== "none") {
+    parts.push(`Base: ${colorLabel(preset.baseColor)}`);
+  }
+  parts.push(preset.mergeOnTop ? "Top" : "Bottom");
+  return parts.join(" • ");
+}
+
 function loadSettingsSync(): DesktopSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS, providers: { ...DEFAULT_PROVIDERS } };
+    if (!raw) return normalizeSettings({});
     return normalizeSettings(JSON.parse(raw) as Partial<DesktopSettings>);
   } catch {
-    return { ...DEFAULT_SETTINGS, providers: { ...DEFAULT_PROVIDERS } };
+    return normalizeSettings({});
   }
 }
 
@@ -137,6 +266,7 @@ export async function initDesktopStore(): Promise<void> {
       const raw = await readTextFile(SETTINGS_FILE, { baseDir: BaseDirectory.AppData });
       settingsCache = normalizeSettings(JSON.parse(raw) as Partial<DesktopSettings>);
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settingsCache));
+      notifySettingsListeners();
     }
     if (await exists(JOBS_FILE, { baseDir: BaseDirectory.AppData })) {
       const rawJobs = await readTextFile(JOBS_FILE, { baseDir: BaseDirectory.AppData });
@@ -156,7 +286,8 @@ export function getSettings(): DesktopSettings {
 }
 
 export async function saveSettings(next: DesktopSettings): Promise<DesktopSettings> {
-  settingsCache = { ...next };
+  settingsCache = normalizeSettings(next);
+  notifySettingsListeners();
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settingsCache));
   } catch {

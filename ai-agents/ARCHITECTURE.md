@@ -56,7 +56,7 @@ All subtitle operations are pure functions operating on `Uint8Array` / `string`:
   - `mergePreset(base, other, options)`:
     1. Converts both files to UTF-8 SRT (`keepTop: true`).
     2. Deduplicates output filenames if both share the same stem.
-    3. Merges with `mode: "nearest"`, `baseColor: "none"`, `mergeColor: "yellow"`, `mergeOnTop: false`.
+    3. Merges using configurable `PresetOptions` (`mode`: `"nearest" | "simple"`, `thresholdMs`, `joinLines`, `baseColor`, `mergeColor`, `mergeOnTop` — supporting all 7 `PALETTE` colours plus `#RGB`/`#RRGGBB` custom hex via `normalizeHexColor`).
     4. Returns `folderName: "srt-<base-stem>"`, `baseSrt`, `mergeSrt`, `merged`.
 
 ---
@@ -68,7 +68,7 @@ All subtitle operations are pure functions operating on `Uint8Array` / `string`:
   - Windows: `%APPDATA%\com.ammarhamido.captionworkbench\`
   - Linux: `~/.local/share/com.ammarhamido.captionworkbench/`
 - Files:
-  - `settings.json` (`autoSaveDir`, `autoSaveAllTools`) + mirrored in `localStorage`.
+  - `settings.json` (`autoSaveDir`, `autoSaveAllTools`, `fetchLanguages`, `presets`, `activePresetId`, `providers`) + mirrored in `localStorage` and reactive via `useDesktopSettings()`.
   - `jobs.json` (up to 200 recent job records).
   - `jobs/<jobId>/<fileId>_<name>` (input & output bytes).
 - **Auto-Save Behavior**:
