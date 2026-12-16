@@ -21,6 +21,10 @@
 ### Recent Git History (`main` in `/Users/ammar/caption-workbench-desktop`)
 
 ```text
+ae380f1 Add Match overlapping cues (Overlap) option to Preset and Merge (v0.2.5)
+b046e67 Wrap multi-line subtitle colours per line and auto-save Preset edits (v0.2.4)
+5fc3c9a Add customizable Merge Presets, 7-color + Custom Hex selector, and reactive Fetch preset binding (v0.2.3)
+ee866a7 Add standalone desktop agent handoff.md
 782d370 Update OS_BUILD_AND_SETUP.md for implemented Windows fixes and release.yml
 26dbb14 Separate standalone Caption Workbench Desktop (Tauri v2) from web app and update AGENTS.md
 93083f2 Remove Fast Sync Proxy (720p) feature while preserving streaming, UI, and tab-state improvements
@@ -29,8 +33,6 @@ b5083ac Keep tab/route state mounted, improve dark-mode tabs, and guard active f
 8aa256f Prepare Windows build compatibility, bump version to 0.2.0, and add multi-OS release workflow
 8294e35 Fix 4K video playback via local HTTP Range streaming server and normalize downloaded subtitle extensions to .srt
 fd5139a Add Russian and Ukrainian support, configurable automatic Fetch languages, and extra files in Preset folder
-5d438af Add parallel automatic subtitle downloader (OpenSubtitles MovieHash, SubDL, SubSource, TMDB) with Smart Scoring and Preset/4K Sync handoff
-c2046a5 Use transparent anti-aliased PNG app icon without white corners
 ```
 
 ---
@@ -99,7 +101,7 @@ caption-workbench-desktop/
 
 ### Non-Negotiable Technical Constraints
 1. **CSS & Tailwind v4 Scanning (`src/desktop/desktop.css`):**
-   - `vite.desktop.config.ts` sets `root: src/desktop`, so Tailwind v4 **requires** `@source "../client";` and `@source ".";` in `src/desktop/desktop.css`. After `pnpm build:desktop`, verify `dist-desktop/assets/*.css` is ~70+ KB (`76.23 kB` currently).
+   - `vite.desktop.config.ts` sets `root: src/desktop`, so Tailwind v4 **requires** `@source "../client";` and `@source ".";` in `src/desktop/desktop.css`. After `pnpm build:desktop`, verify `dist-desktop/assets/*.css` is ~70+ KB (`76.38 kB` / `76,375 bytes` currently).
 2. **Base UI & Theme Tokens (`src/client/styles/app.css`, `src/client/components/ui/tabs.tsx`):**
    - UI components are shadcn on `@base-ui/react` (`1.9.0`): use the `render` prop instead of Radix `asChild`.
    - `openseo` / `openseo-dark` tokens control light/dark colors; in `openseo-dark`, `--muted` equals `--background` (`oklch(18% 0 0)`), so `TabsList` uses `border border-border/70 ... dark:border-border dark:bg-card` and `TabsTrigger` includes `cursor-pointer` so tabs remain clearly clickable in Dark Mode.

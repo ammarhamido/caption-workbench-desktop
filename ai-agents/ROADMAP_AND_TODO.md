@@ -6,7 +6,10 @@ Use this backlog when the user asks to expand Caption Workbench.
 
 ## Completed Core & Phase 1–2 Milestones
 - [x] **Tauri v2 Offline Desktop Shell (macOS & Windows):** AppData storage (`settings.json`, `jobs.json`, `jobs/<id>/`), native folder saving with Windows filename sanitization, `open_folder_in_file_manager` (Explorer/Finder), transparent PNG/ICO icon, OS-aware UI labels, and Tailwind v4 desktop build.
-- [x] **UTF-8 + Nearest Merge Preset + Multi-Language Encodings:** Auto-detects `Windows-1256` (Arabic), `Windows-1251` (Russian/Ukrainian Cyrillic), `Windows-1252`, `UTF-16`, converts both files to UTF-8 SRT, merges nearest cues in Yellow (bottom), and packages `srt-<base-name>/`.
+- [x] **UTF-8 + Nearest Merge Preset + Multi-Language Encodings (`v0.2.0`–`v0.2.5`):** Auto-detects `Windows-1256` (Arabic), `Windows-1251` (Russian/Ukrainian Cyrillic), `Windows-1252`, and `UTF-16`, converts both files + optional extras to UTF-8 SRT, wraps multi-line `<font color="...">` tags per line so unjoined lines keep uniform colours, and packages `srt-<base-name>/`.
+- [x] **Customizable Merge Presets + Overlap Matching + Custom Hex & Fetch Binding (`PresetPage`, `ColorField`, `FetchPage`, `Merge`, `storage.ts`):**
+  - Users can create (`+ New Preset`), edit with instant auto-save, rename, reset defaults, and delete custom merge presets (`mode`: Nearest/Simple, `thresholdMs`, `joinLines`, `matchOverlap`, `baseColor` & `mergeColor` across 7 `PALETTE` presets + `Custom Hex…`, and `mergeOnTop`).
+  - `FetchPage.tsx` (`Download & Run Preset` and `Merge & Open in 4K Sync`) reads and applies the selected active preset reactively via `useDesktopSettings()`.
 - [x] **4K Video Sync Player (`Sync & 4K`) & Performance Pipeline:** Local HTTP/1.1 Range server (`video_server.rs` with 512 KB chunks + Keep-Alive), single-pass `ffmpeg -c:v copy -tag:v hvc1` remux cache for `.mkv`/`hev1`, `ActiveVideoJobs` duplicate-job lock & temp-cache protection, persistent tab/route state (`App.tsx` + `keepMounted` tabs + dark-mode contrast fix), frame-decoupled `LiveSubtitleOverlay`/`LiveTimeReadout` + memoized `CueListCard`, millisecond nudges, and partial section shifts.
 - [x] **Windows CI/CD & Runtime Fixes:** GitHub Actions multi-OS workflow (`.github/workflows/release.yml`), silent Windows `ffmpeg`/`ffprobe` (`CREATE_NO_WINDOW`), WinGet/Scoop/Chocolatey/app-dir binary lookup, and Explorer `spawn()` fix.
 - [x] **Automatic Subtitle Downloader (`Fetch`):**
@@ -39,13 +42,7 @@ Use this backlog when the user asks to expand Caption Workbench.
 
 ---
 
-- [x] **Customizable Merge Presets + Custom Hex & Fetch Sync Integration (`PresetPage`, `ColorField`, `FetchPage`, `storage.ts`):**
-  - Users can create, edit, auto-save, rename, reset, and delete merge presets (`mode`: Nearest/Simple, `thresholdMs`, `joinLines`, `matchOverlap`, `baseColor`, `mergeColor` with 7 `PALETTE` presets + `Custom Hex…`, and `mergeOnTop`).
-  - `FetchPage.tsx` (`Download & Run Preset` and `Merge & Open in 4K Sync`) reads and applies the active preset reactively via `useDesktopSettings()`.
-
----
-
-## Priority 3: Batch Workflows & Extra Presets
+## Priority 3: Batch Workflows & Workspace UX
 - [ ] **Drag-and-Drop Support Directly in `SyncPage.tsx`:**
   - Drop a video file and subtitle file directly onto the `4K Video Sync` workspace (note: web `File` objects lack filesystem paths in `dragDropEnabled: false`, so either keep native picker for large 4K videos or use Tauri's `onDragDropEvent` if dropping paths from Finder/Explorer).
 
