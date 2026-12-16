@@ -14,6 +14,6 @@ Before making any desktop or subtitle engine changes, read the full handoff fold
 
 ## Non-Negotiable Rules
 
-- Never import `Page.tsx`, `AppShell.tsx`, `AppNav.tsx`, `ToolForm.tsx`, `ThemePreferenceMenuItems.tsx`, or `src/serverFunctions/*` inside `src/desktop/`.
+- Never import legacy web router modules or `cloudflare:workers` — this repository is standalone Tauri v2 desktop (`src/desktop/`, `src/server/subtitles/`, `src/client/`, `src-tauri/`).
 - Keep `@source "../client";` and `@source ".";` in `src/desktop/desktop.css`.
-- Always run `pnpm test && pnpm types:check && pnpm build:desktop` after edits, and verify `dist-desktop/assets/*.css` includes the full component styles (~70+ KB).
+- Always run `pnpm test && pnpm types:check && pnpm build:desktop && cargo test --manifest-path src-tauri/Cargo.toml` after edits, and verify `dist-desktop/assets/*.css` includes the full component styles (~70+ KB).

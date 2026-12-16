@@ -3,37 +3,36 @@
 ## Directory Map
 
 ```text
-caption-workbench/
+caption-workbench-desktop/
+├── AGENTS.md / CLAUDE.md      # Primary agent instructions for the standalone desktop app
 ├── ai-agents/                 # Handoff docs, cross-OS build guides, roadmap
+├── .github/workflows/         # Multi-OS release build CI (Windows .exe/.msi + macOS .dmg)
 ├── src/
 │   ├── server/subtitles/      # Shared pure TS subtitle engine (zero Cloudflare/Node deps!)
 │   │   ├── cue.ts             # Cue types, time parsing/formatting, tidy, dropFonts
-│   │   ├── encoding.ts        # Encoding detection & decoding (incl. Windows-1256 Arabic)
+│   │   ├── encoding.ts        # Encoding detection & decoding (Windows-1256 Arabic, 1251 Cyrillic, etc.)
 │   │   ├── parse.ts           # SRT, VTT, ASS/SSA, SBV, SubViewer, MicroDVD, SAMI, TTML, MPL2, TMPlayer, LRC, TXT
 │   │   ├── write.ts           # SRT, WebVTT, Plain text writers
 │   │   ├── tools.ts           # convert, shift, clean, merge, mergePreset, presetFolderName
 │   │   └── subtitles.test.ts  # Vitest unit tests
 │   ├── client/                # Shared UI components & design tokens
-│   │   ├── components/ui/     # shadcn Base UI primitives (no Radix `asChild`, uses `render` prop)
+│   │   ├── components/ui/     # shadcn Base UI primitives (uses `render` prop, not `asChild`)
 │   │   ├── components/        # FileDrop, Fields, PageHeader, ConfirmDelete, SegmentedToggle
 │   │   ├── lib/format.ts      # TOOL_LABELS, STATUS_LABELS, formatBytes, formatDate
 │   │   └── styles/app.css     # Tailwind v4 tokens (`openseo` light / `openseo-dark` dark)
-│   ├── desktop/               # Tauri Desktop SPA
-│   │   ├── index.html
-│   │   ├── desktop.css        # Imports app.css + @source "../client" & "."
-│   │   ├── main.tsx           # React root
-│   │   ├── App.tsx            # Hash router & store init
-│   │   ├── storage.ts         # AppData persistence (settings.json, jobs.json, jobs/<id>/)
-│   │   ├── runner.ts          # In-process tool & preset runner + auto-save
-│   │   ├── languages.ts       # Supported Fetch / UI subtitle language definitions
-│   │   ├── components/        # DesktopShell, DesktopPage, DesktopToolForm, OptionsCard
-│   │   └── pages/             # HomePage, FetchPage, PresetPage, SyncPage, ToolPages, JobsPages, SettingsPage
-│   ├── routes/                # Web app TanStack Start routes (EveryApp/Cloudflare)
-│   └── server/                # Web app D1/R2 job & HTTP handlers
-├── .github/workflows/         # Multi-OS release build CI (Windows .exe/.msi + macOS .dmg)
+│   └── desktop/               # Tauri Desktop SPA
+│       ├── index.html
+│       ├── desktop.css        # Imports app.css + @source "../client" & "."
+│       ├── main.tsx           # React root
+│       ├── App.tsx            # Hash router & persistent tab mounting
+│       ├── storage.ts         # AppData persistence (settings.json, jobs.json, jobs/<id>/)
+│       ├── runner.ts          # In-process tool & preset runner + auto-save
+│       ├── languages.ts       # Supported Fetch / UI subtitle language definitions
+│       ├── components/        # DesktopShell, DesktopPage, DesktopToolForm, OptionsCard
+│       └── pages/             # HomePage, FetchPage, PresetPage, SyncPage, ToolPages, JobsPages, SettingsPage
 ├── src-tauri/                 # Tauri v2 Rust backend
 │   ├── Cargo.toml
-│   ├── tauri.conf.json        # Window, asset:// protocol scope, CSP, bundle config
+│   ├── tauri.conf.json        # Window, protocol scope, CSP, bundle config
 │   ├── capabilities/default.json
 │   ├── icons/                 # macOS .icns, Windows .ico, PNGs
 │   └── src/
@@ -41,8 +40,7 @@ caption-workbench/
 │       ├── video_server.rs    # Localhost HTTP/1.1 Range server (512 KB chunks + Keep-Alive)
 │       ├── fingerprint.rs     # OpenSubtitles 64-bit MovieHash & release parser
 │       └── providers.rs       # Parallel OpenSubtitles / SubDL / SubSource / TMDB clients
-├── vite.desktop.config.ts     # Desktop SPA Vite config (port 1420, outDir dist-desktop/)
-└── vite.config.ts             # Web app Vite config (Cloudflare + TanStack Start)
+└── vite.desktop.config.ts     # Desktop SPA Vite config (port 1420, outDir dist-desktop/)
 ```
 
 ---

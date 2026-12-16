@@ -1,5 +1,5 @@
 {
-  "include": ["**/*.ts", "**/*.tsx", ".cloudflare/types/index.d.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "vite.desktop.config.ts", "vitest.config.ts"],
   "compilerOptions": {
     "strict": true,
     "jsx": "react-jsx",

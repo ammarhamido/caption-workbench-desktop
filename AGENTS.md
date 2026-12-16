@@ -1,21 +1,51 @@
-# Agent instructions
+# Agent Instructions — Caption Workbench Desktop
 
-An EveryApp app: a private web app on the person's Cloudflare account, behind their EveryApp Gateway.
+Caption Workbench Desktop is an offline-first **Tauri v2** application (macOS `.app`/`.dmg`, Windows `.exe`/`.msi`, Linux) for converting, cleaning, merging, timing-syncing, and auto-fetching subtitles (`SRT`, `ASS/SSA`, `WebVTT`, `Windows-1256` Arabic, `Windows-1251` Cyrillic, `UTF-16`, `UTF-8`, etc.), plus live 4K video preview via `ffmpeg` and a localhost HTTP/1.1 Range server.
 
-- To build or change this app, read the build-every-app skill first: `.agents/skills/build-every-app/SKILL.md`. It points at the build and patterns pages of the agent docs.
-- Before running everyapp (deploy, secrets, the database, the Gateway), read the everyapp skill: `.agents/skills/everyapp/SKILL.md`.
-- Both are links into `node_modules/everyapp/skills/`, the skills of the CLI this app pins. A broken link means `pnpm install` hasn't run; where links don't work, read `node_modules/everyapp/skills/<name>/SKILL.md`. Never edit them: the app's own skills go under another name.
-- The skills are short and point at the agent docs, which change without an upgrade: https://everyapp.com/llms.txt lists every page, `https://everyapp.com/docs/agent/<page>.md` is one as Markdown, and `pnpm everyapp docs <page>` prints one offline.
-- The Gateway signs people in: no login, session or cookie of the app's own. Read the user only as `context.user` behind `ensureUserMiddleware`, or the `user` a tool handler receives.
-- Every query is scoped: by `user.id`, as `src/server/jobs.ts` does, or by the organization for rows the team shares.
-- The look is already here; build with it. Pages sit in `AppShell` and start with `PageHeader` (`src/client/components/`), and use the components in `src/client/components/ui/` (shadcn's `base-nova` style on Base UI, copied in as files). They are built on Base UI, not Radix: compose with the `render` prop, not `asChild`. Need one that isn't there? `pnpm dlx shadcn@4.21.4 add <name>`: `components.json` keeps it in the same style.
-- Colours come from the tokens in `src/client/styles/app.css` (`bg-card`, `text-muted-foreground`, `border-border`, `text-primary`), which switch with light and dark. Don't hand-write `.card` or `.button` classes, don't use raw colours such as `bg-white` or `text-neutral-500`, and don't pick a font: the app uses the system font.
-- `pnpm dev` to try it, `pnpm test` and `pnpm types:check` before a pull request, `pnpm run deploy` to ship. Never `cf deploy` or `wrangler deploy`.
-- When identity, public routes, tools, secrets or queries change, review the diff against https://everyapp.com/docs/agent/security-review.md (`/security-review` in Claude Code).
+This repository is the **standalone Desktop edition**, separated from the EveryApp/Cloudflare web app (`src/routes/`, `src/db/`, `src/serverFunctions/`).
 
-## Desktop App (Tauri v2 — macOS / Windows / Linux)
+## Required Reading Before Non-Trivial Changes
 
-This repository also builds as an offline Tauri v2 desktop app (`src/desktop/`, `src-tauri/`, `vite.desktop.config.ts`) sharing `src/server/subtitles/`.
+- Read `.agents/skills/caption-workbench-desktop/SKILL.md` and `ai-agents/README.md`.
+- For architecture details, read `ai-agents/ARCHITECTURE.md`.
+- For macOS/Windows/Linux prerequisites and GitHub Actions release builds, read `ai-agents/OS_BUILD_AND_SETUP.md`.
+- For backlog and upcoming milestones (such as `libmpv` integration), read `ai-agents/ROADMAP_AND_TODO.md`.
 
-- **Before editing or building the desktop edition on any OS**, read `ai-agents/README.md`, `ai-agents/ARCHITECTURE.md`, and `ai-agents/OS_BUILD_AND_SETUP.md` (and `.agents/skills/caption-workbench-desktop/SKILL.md`).
-- Run `pnpm tauri dev` for desktop live reload, `pnpm test && pnpm types:check && pnpm build:desktop` to verify, and `pnpm tauri build` to package (`.app`/`.dmg` on macOS, `.exe`/`.msi` on Windows).
+## Repository Layout & Architecture Rules
+
+- `src/desktop/`: React 19 SPA (`App.tsx`, `runner.ts`, `storage.ts`, `languages.ts`, `components/`, `pages/`).
+- `src/server/subtitles/`: Pure TypeScript subtitle engine (`cue.ts`, `encoding.ts`, `parse.ts`, `write.ts`, `tools.ts`, `subtitles.test.ts`). Keep this directory runtime-agnostic (zero Node/Cloudflare/browser-DOM globals).
+- `src/client/`: Shared Base UI primitives (`components/ui/`), `Fields.tsx`, `FileDrop.tsx`, `PageHeader.tsx`, `ConfirmDelete.tsx`, `SegmentedToggle.tsx`, `lib/format.ts`, and `styles/app.css` (`openseo` light / `openseo-dark` dark tokens).
+- `src-tauri/src/`: Rust Tauri v2 backend (`lib.rs`, `video_server.rs`, `fingerprint.rs`, `providers.rs`, `main.rs`).
+
+### Non-Negotiable Desktop Rules
+
+1. **Shell & Routing (`src/desktop/App.tsx`):**
+   - Use `DesktopPage`, `DesktopShell`, `DesktopBackLink` (`src/desktop/components/DesktopShell.tsx`) and `DesktopToolForm`, `OptionsCard` (`src/desktop/components/DesktopToolForm.tsx`).
+   - Keep working routes (`/fetch`, `/preset`, `/sync`, `/convert`, `/clean`, `/merge`, `/encoding`) mounted and hide inactive routes with `hidden` so switching tabs never drops open files, search results, or active timing edits.
+2. **UI Styling (`src/desktop/desktop.css` + `src/client/styles/app.css`):**
+   - Components use `@base-ui/react` (`render` prop, not Radix `asChild`).
+   - Use theme tokens (`bg-card`, `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `text-primary`) and preserve `@source "../client";` and `@source ".";` in `src/desktop/desktop.css`.
+   - Always check `dist-desktop/assets/*.css` is ~70+ KB after `pnpm build:desktop`.
+3. **Drag & Drop (`src-tauri/tauri.conf.json`):**
+   - Keep `"dragDropEnabled": false` on the main window so HTML5 `onDrop` continues working in `FileDrop`.
+4. **Cross-OS Subprocesses & File Paths (`src-tauri/src/lib.rs`):**
+   - macOS `.app` bundles do not inherit Homebrew `PATH`; `find_binary()` checks macOS Homebrew/system paths and Windows (`exe_dir`, `WinGet\Links`, `Scoop\shims`, `Chocolatey\bin`, `C:\ffmpeg\bin`) before `PATH`.
+   - Always spawn Windows `ffmpeg`/`ffprobe` through `command_hidden()` (`CREATE_NO_WINDOW`) and guard concurrent remux jobs via `ActiveVideoJobs` (and keep `clear_video_cache` skipping `.tmp.` files).
+   - Open user folders via `open_folder_in_file_manager` (`open` on macOS, `explorer` `spawn()` on Windows, `xdg-open` on Linux).
+5. **Local 4K Video Streaming (`src-tauri/src/video_server.rs`):**
+   - Local `.mp4`/`.mov`/`.webm` and remuxed `.mp4` streams are served via `http://127.0.0.1:<port>/video/<id>` with `512 KB` chunks, `HTTP/1.1 Keep-Alive`, and `206 Partial Content` byte ranges (not `asset://`, which fails in WebKit for large local media).
+
+## Commands & Verification
+
+```sh
+pnpm install --frozen-lockfile
+pnpm test                                      # Vitest unit tests (src/server/subtitles/)
+pnpm types:check                               # TypeScript typecheck (tsc --noEmit)
+pnpm build:desktop                             # Production SPA bundle (dist-desktop/)
+cargo test --manifest-path src-tauri/Cargo.toml
+pnpm tauri dev                                 # Live desktop hot-reload
+pnpm tauri build                               # Package native bundle (.dmg / .exe / .msi)
+```
+
+Releases are built across Windows (`x64`) and macOS (`arm64` + `x64`) via `.github/workflows/release.yml` when pushing a `v*` tag.
